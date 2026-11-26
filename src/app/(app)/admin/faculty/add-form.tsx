@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FormError, Input, Textarea } from "@/components/ui/field";
 import type { ActionResult } from "@/lib/errors";
 import { addFacultyMemberAction } from "./actions";
+import { UniversityField, type UniversityOption } from "./university-field";
 
 function Submit() {
   const { pending } = useFormStatus();
@@ -17,7 +18,7 @@ function Submit() {
   );
 }
 
-export function AddFacultyForm() {
+export function AddFacultyForm({ universities }: { universities: UniversityOption[] }) {
   const [state, action] = useActionState<ActionResult | null, FormData>(addFacultyMemberAction, null);
 
   // Clear the fields after a successful add so the next person starts blank.
@@ -31,7 +32,7 @@ export function AddFacultyForm() {
     <form key={added} action={action} className="flex flex-col gap-4 px-5 py-5">
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Email" htmlFor="add-email" required>
-          <Input id="add-email" name="email" type="email" placeholder="name@mcmaster.ca" required />
+          <Input id="add-email" name="email" type="email" placeholder="name@university.ca" required />
         </Field>
         <Field label="First name" htmlFor="add-firstName" required>
           <Input id="add-firstName" name="firstName" maxLength={80} required />
@@ -39,6 +40,10 @@ export function AddFacultyForm() {
         <Field label="Last name" htmlFor="add-lastName" required>
           <Input id="add-lastName" name="lastName" maxLength={80} required />
         </Field>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <UniversityField id="add-institutionId" universities={universities} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">

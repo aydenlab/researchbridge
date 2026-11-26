@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AdminPanel, DataTable } from "@/components/app/admin-ui";
+import { AdminPanel, DataTable, UniversityTabs } from "@/components/app/admin-ui";
 import { PageHeader } from "@/components/app/page-header";
 import { StatusPill } from "@/components/app/status-pill";
 import { ButtonLink } from "@/components/ui/button";
@@ -8,15 +8,21 @@ import { canReadAllApplications, requireAdmin } from "@/lib/auth/permissions";
 import type { ApplicationStatus } from "@/lib/application-status";
 import { formatShortDate } from "@/lib/format";
 import { adminApplications } from "@/lib/queries/admin";
+import { listPortalInstitutions } from "@/lib/institutions";
 
 export const metadata: Metadata = {
   title: "Applications",
   robots: { index: false, follow: false },
 };
 
-export default async function AdminApplicationsPage() {
+export default async function AdminApplicationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ university?: string }>;
+}) {
   const user = await requireAdmin();
-  const rows = await adminApplications();
+  const { university } = await searchParams;
+  const [rows, portals] = await Promise.all([adminApplications(university), listPortalInstitutions()]);
   const canRead = canReadAllApplications(user);
 
   return (
@@ -40,6 +46,10 @@ export default async function AdminApplicationsPage() {
           </>
         }
       />
+
+      <div className="mb-4">
+        <UniversityTabs base="/admin/applications" current={university ?? ""} universities={portals} />
+      </div>
 
       <AdminPanel title="Submitted applications" description={`${rows.length} shown, newest first`}>
         <DataTable

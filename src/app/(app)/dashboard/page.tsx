@@ -10,6 +10,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { requireStudent } from "@/lib/auth/permissions";
 import { isActive, STUDENT_STATUS_DESCRIPTION, type ApplicationStatus } from "@/lib/application-status";
 import { deadlineNote, formatShortDate } from "@/lib/format";
+import { portalScope } from "@/lib/institutions";
 import { listStudentApplications } from "@/lib/queries/applications";
 import { searchOpportunities } from "@/lib/queries/opportunities";
 import { recommendOpportunities } from "@/lib/queries/recommendations";
@@ -24,6 +25,7 @@ export default async function StudentDashboardPage() {
   const user = await requireStudent();
   const bundle = await loadStudentProfile(user.id);
   if (!bundle) return null;
+  const scope = portalScope(user);
 
   const [applicationRows, savedRows, unreadRows, recentlyPosted] = await Promise.all([
     listStudentApplications(user.id),
@@ -37,7 +39,12 @@ export default async function StudentDashboardPage() {
       })
       .from(savedOpportunities)
       .innerJoin(opportunities, eq(opportunities.id, savedOpportunities.opportunityId))
-      .where(eq(savedOpportunities.studentId, user.id))
+      .where(
+        and(
+          eq(savedOpportunities.studentId, user.id),
+          scope ? eq(opportunities.institutionId, scope) : sql`false`,
+        ),
+      )
       .orderBy(desc(savedOpportunities.createdAt))
       .limit(5),
     db
@@ -46,11 +53,11 @@ export default async function StudentDashboardPage() {
       .where(and(eq(notifications.userId, user.id), isNull(notifications.readAt)))
       .orderBy(desc(notifications.createdAt))
       .limit(4),
-    searchOpportunities({ openOnly: true, sort: "recent", perPage: 3 }),
+    searchOpportunities({ institutionId: scope, openOnly: true, sort: "recent", perPage: 3 }),
   ]);
 
   const appliedIds = new Set(applicationRows.map((row) => row.opportunityId));
-  const recommendations = await recommendOpportunities(bundle, { limit: 4, excludeIds: appliedIds });
+  const recommendations = await recommendOpportunities(bundle, { limit: 4, excludeIds: appliedIds, institutionId: scope });
 
   const activeApplications = applicationRows.filter((row) => isActive(row.status));
   const drafts = applicationRows.filter((row) => row.status === "draft");
@@ -75,7 +82,7 @@ export default async function StudentDashboardPage() {
           { label: "Profile complete", value: `${bundle.profile.profileCompletion}%`, hint: missing.length > 0 ? `Missing: ${missing.slice(0, 2).join(", ")}` : "Nothing outstanding" },
           { label: "Active applications", value: String(activeApplications.length), hint: drafts.length > 0 ? `${drafts.length} draft not yet submitted` : "No drafts open" },
           { label: "Saved positions", value: String(savedRows.length) },
-          { label: "Open positions", value: String(recentlyPosted.total), hint: "Across the pilot right now" },
+          { label: "Open positions", value: String(recentlyPosted.total), hint: user.institutionName ? `At ${user.institutionName} right now` : "Open right now" },
         ]}
       />
 

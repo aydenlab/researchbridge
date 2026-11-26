@@ -34,7 +34,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             One profile. Real openings. Project-specific applications.
           </p>
           <p className="mt-4 max-w-sm text-[14px] leading-6 text-white/80">
-            The first pilot runs in health and life sciences at a single university, with students taking part for free.
+            Each university has its own portal, so you see the positions, researchers, and students at yours. Students
+            take part for free.
           </p>
         </div>
       </div>

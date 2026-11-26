@@ -2,6 +2,7 @@ import { and, asc, desc, eq, exists, gte, ilike, inArray, isNull, lte, or, sql, 
 import {
   applications,
   db,
+  institutions,
   opportunities,
   opportunityCriteria,
   opportunityDurations,
@@ -18,6 +19,14 @@ import {
 } from "@/db";
 
 export type OpportunityFilters = {
+  /**
+   * The university portal being browsed. Undefined lists every university,
+   * which only admins and signed-out visitors get; null lists nothing, for a
+   * signed-in account with no university. See portalScope.
+   */
+  institutionId?: string | null;
+  /** University slugs a visitor browsing every portal narrowed the list to. */
+  universities?: string[];
   q?: string;
   kind?: "research_position" | "review_project";
   durations?: string[];
@@ -64,6 +73,8 @@ export type OpportunityListItem = {
   researcherLastName: string;
   researcherTitle: string | null;
   researcherType: string | null;
+  institutionName: string | null;
+  institutionSlug: string | null;
   fieldNames: string[];
   skillNames: string[];
   durations: string[];
@@ -74,6 +85,18 @@ const PER_PAGE = 12;
 
 function baseConditions(filters: OpportunityFilters): SQL[] {
   const conditions: SQL[] = [eq(opportunities.status, "published")];
+
+  if (filters.institutionId !== undefined) {
+    conditions.push(filters.institutionId ? eq(opportunities.institutionId, filters.institutionId) : sql`false`);
+  }
+  if (filters.universities?.length) {
+    conditions.push(
+      inArray(
+        opportunities.institutionId,
+        db.select({ id: institutions.id }).from(institutions).where(inArray(institutions.slug, filters.universities)),
+      ),
+    );
+  }
 
   if (filters.q) {
     const term = `%${filters.q.replace(/[%_]/g, "")}%`;
@@ -216,9 +239,12 @@ export async function searchOpportunities(filters: OpportunityFilters) {
       researcherLastName: researcherProfiles.lastName,
       researcherTitle: researcherProfiles.title,
       researcherType: researcherProfiles.researcherType,
+      institutionName: institutions.name,
+      institutionSlug: institutions.slug,
     })
     .from(opportunities)
     .innerJoin(researcherProfiles, eq(researcherProfiles.userId, opportunities.researcherId))
+    .leftJoin(institutions, eq(institutions.id, opportunities.institutionId))
     .where(and(...conditions))
     .orderBy(...orderBy)
     .limit(perPage)
@@ -306,9 +332,14 @@ export async function loadOpportunityBySlug(slug: string) {
 
 export async function loadOpportunityDetail(opportunityId: string) {
   const rows = await db
-    .select({ opportunity: opportunities, researcher: researcherProfiles })
+    .select({
+      opportunity: opportunities,
+      researcher: researcherProfiles,
+      institution: { id: institutions.id, name: institutions.name, slug: institutions.slug },
+    })
     .from(opportunities)
     .innerJoin(researcherProfiles, eq(researcherProfiles.userId, opportunities.researcherId))
+    .leftJoin(institutions, eq(institutions.id, opportunities.institutionId))
     .where(eq(opportunities.id, opportunityId))
     .limit(1);
 
@@ -375,6 +406,7 @@ export async function loadOpportunityDetail(opportunityId: string) {
   return {
     opportunity: row.opportunity,
     researcher: row.researcher,
+    institution: row.institution,
     fields: fieldRows,
     skills: skillRows,
     criteria: criteriaRows,

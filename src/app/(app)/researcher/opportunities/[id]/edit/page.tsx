@@ -17,7 +17,8 @@ import {
   labelOr,
 } from "@/lib/labels";
 import { loadOpportunityDetail } from "@/lib/queries/opportunities";
-import { listDepartments, listResearchFields, listSkills } from "@/lib/queries/taxonomy";
+import { listDepartments, listResearchFields, listSkills, loadInstitution } from "@/lib/queries/taxonomy";
+import { institutionGradeScale } from "@/lib/gpa";
 import { CriteriaStep, LogisticsStep, PaperStep, ProjectStep, PublishStep, QuestionsStep, RoleStep, VideoStep } from "./step-forms";
 import { arrangementLabel } from "@/lib/future-opportunity";
 import { visibleQuestions } from "@/lib/video-links";
@@ -73,12 +74,15 @@ export default async function EditOpportunityPage({
   const requested = Number(stepParam ?? furthest);
   const step = Number.isFinite(requested) ? Math.min(Math.max(Math.round(requested), 1), STEPS.length) : furthest;
 
-  const [fields, departments, skillOptions, videoFeature] = await Promise.all([
+  const [fields, departments, skillOptions, videoFeature, postingInstitution] = await Promise.all([
     listResearchFields(),
     user.institutionId ? listDepartments(user.institutionId) : Promise.resolve([]),
     listSkills(),
     isEnabled("VIDEO_RESPONSES_ENABLED"),
+    detail.opportunity.institutionId ? loadInstitution(detail.opportunity.institutionId) : Promise.resolve(null),
   ]);
+  const scale = institutionGradeScale(postingInstitution);
+  const gradeScale = { id: scale.id, label: scale.label, max: scale.max };
 
   const material = detail.materials[0];
   const paperQuestion = detail.questions.find((question) => question.type === "paper_response");
@@ -166,6 +170,7 @@ export default async function EditOpportunityPage({
           }))}
           skills={detail.skills.map((skill) => ({ name: skill.name, level: skill.requirementLevel }))}
           skillSuggestions={skillOptions.map((skill) => skill.name)}
+          gradeScale={gradeScale}
         />
       ) : null}
 

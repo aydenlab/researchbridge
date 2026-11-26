@@ -127,6 +127,13 @@
       "when": 1794042656655,
       "tag": "0017_application_acceptance",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795700297216,
+      "tag": "0018_multi_university",
+      "breakpoints": true
     }
   ]
 }

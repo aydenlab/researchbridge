@@ -135,6 +135,65 @@ export async function setAccountStatusAction(_prev: ActionResult | null, formDat
 }
 
 /**
+ * Moves an account into a different university's portal, or out of every
+ * portal. Sign in places most people by their email domain, and somebody who
+ * signed in with another address chooses once; this is how a wrong choice gets
+ * corrected. A researcher's postings move with them, because a posting belongs
+ * to the university of the person running it.
+ */
+export async function setUserInstitutionAction(_prev: ActionResult | null, formData: FormData) {
+  const admin = await requireAdmin();
+  const userId = String(formData.get("userId") ?? "");
+  const institutionId = String(formData.get("institutionId") ?? "").trim() || null;
+
+  try {
+    const [target] = await db
+      .select({ id: users.id, email: users.email, role: users.role, institutionId: users.institutionId })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    if (!target) return { ok: false as const, error: "That account could not be found." };
+
+    let institutionName: string | null = null;
+    if (institutionId) {
+      const [institution] = await db
+        .select({ id: institutions.id, name: institutions.name })
+        .from(institutions)
+        .where(eq(institutions.id, institutionId))
+        .limit(1);
+      if (!institution) return { ok: false as const, error: "That university could not be found." };
+      institutionName = institution.name;
+    }
+    if (target.institutionId === institutionId) {
+      return { ok: true as const, data: undefined, message: "No change" };
+    }
+
+    await db.transaction(async (tx) => {
+      await tx.update(users).set({ institutionId, updatedAt: new Date() }).where(eq(users.id, userId));
+      if (target.role === "researcher") {
+        await tx
+          .update(opportunities)
+          .set({ institutionId, updatedAt: new Date() })
+          .where(eq(opportunities.researcherId, userId));
+      }
+    });
+
+    await recordAudit({
+      actorId: admin.id,
+      action: "account_institution_changed",
+      subjectType: "user",
+      subjectId: userId,
+      detail: { email: target.email, from: target.institutionId, to: institutionId },
+    });
+
+    revalidatePath("/admin/users");
+    return { ok: true as const, data: undefined, message: institutionName ? `Moved to ${institutionName}` : "Removed from every portal" };
+  } catch (error) {
+    return toActionError(error, "set_user_institution_failed");
+  }
+}
+
+/**
  * Grants or withdraws administrator rights.
  *
  * ADMIN_EMAILS still exists and still promotes on sign-in, but it lives in the

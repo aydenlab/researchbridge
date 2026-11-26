@@ -10,6 +10,7 @@ import {
   Clock,
   ExternalLink,
   FileText,
+  Landmark,
   MapPin,
   Target,
   Users,
@@ -20,6 +21,7 @@ import { Badge, Tag } from "@/components/ui/badge";
 import { Avatar } from "@/components/app/avatar";
 import { OpportunityActions } from "@/components/app/opportunity-actions";
 import { currentUser } from "@/lib/auth/permissions";
+import { inPortal } from "@/lib/institutions";
 import { evaluateDeterministic } from "@/lib/criteria/engine";
 import type { Criterion } from "@/lib/criteria/types";
 import { IMPORTANCE_LABEL } from "@/lib/criteria/weights";
@@ -120,8 +122,13 @@ export default async function OpportunityDetailPage({ params }: Params) {
   if (!detail) notFound();
 
   const user = await currentUser();
-  const isStudent = user?.role === "student";
   const isOwner = user?.id === detail.opportunity.researcherId;
+  // Listings are public, but a signed-in account only acts inside its own
+  // university's portal. Someone from another university sees the posting and
+  // is told where it belongs, rather than being offered an apply button that
+  // the server would refuse.
+  const otherPortal = Boolean(user) && !isOwner && !inPortal(user, detail.opportunity.institutionId);
+  const isStudent = user?.role === "student" && !otherPortal;
 
   if (detail.opportunity.status !== "published" && !isOwner && user?.role !== "admin") notFound();
 
@@ -177,6 +184,12 @@ export default async function OpportunityDetailPage({ params }: Params) {
               {detail.researcher.firstName} {detail.researcher.lastName}
               {detail.opportunity.department ? `, ${detail.opportunity.department}` : ""}
             </p>
+            {detail.institution ? (
+              <p className="mt-1.5 inline-flex items-center gap-1.5 text-[13.5px] font-medium text-forest">
+                <Landmark className="size-3.5" aria-hidden="true" />
+                {detail.institution.name}
+              </p>
+            ) : null}
 
             <div className="mt-6 border-t border-line pt-6">
               <p className="text-[12px] font-medium text-subtle">About the review</p>
@@ -233,6 +246,8 @@ export default async function OpportunityDetailPage({ params }: Params) {
                 applicationStatus={state.application?.status ?? null}
                 acceptingApplications={detail.opportunity.status === "published"}
                 closedReason="This review is no longer looking for help."
+                institution={detail.institution}
+                otherPortal={otherPortal}
               />
               <p className="mt-4 border-t border-line pt-4 text-[12.5px] leading-5 text-muted">
                 Applying to a review sends your profile and your resume. There are no extra questions, and{" "}
@@ -380,6 +395,12 @@ export default async function OpportunityDetailPage({ params }: Params) {
               {detail.opportunity.department ? ` at ${detail.opportunity.department}` : ""}
               {detail.opportunity.labName ? `, ${detail.opportunity.labName}` : ""}
             </p>
+            {detail.institution ? (
+              <p className="mt-1.5 inline-flex items-center gap-1.5 text-[13.5px] font-medium text-forest">
+                <Landmark className="size-3.5" aria-hidden="true" />
+                {detail.institution.name}
+              </p>
+            ) : null}
 
             <div className="mt-4 flex flex-wrap gap-1.5">
               {detail.fields.map((field) => (
@@ -704,6 +725,8 @@ export default async function OpportunityDetailPage({ params }: Params) {
               applicationStatus={state.application?.status ?? null}
               acceptingApplications={accepting}
               applyLabel={future ? "Express interest" : undefined}
+              institution={detail.institution}
+              otherPortal={otherPortal}
               closedReason={
                 pastDeadline
                   ? "The application deadline for this position has passed."

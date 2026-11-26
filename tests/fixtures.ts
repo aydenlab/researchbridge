@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import {
   applications,
   db,
@@ -33,12 +34,41 @@ export async function ensureInstitution(): Promise<string> {
   return row.id;
 }
 
-export async function createStudent(overrides: Partial<typeof studentProfiles.$inferInsert> = {}) {
-  const institution = await ensureInstitution();
+/**
+ * Another university with its own portal, for tests about keeping portals
+ * apart. Each call makes a fresh one with a unique domain.
+ */
+export async function createInstitution(
+  values: { name?: string; active?: boolean; gpaScaleName?: string | null; gpaScaleMax?: string | null } = {},
+) {
+  const key = randomUUID().slice(0, 8);
+  const [row] = await db
+    .insert(institutions)
+    .values({
+      name: values.name ?? `Second University ${key}`,
+      slug: `second-university-${key}`,
+      active: values.active ?? true,
+      gpaScaleName: values.gpaScaleName ?? null,
+      gpaScaleMax: values.gpaScaleMax ?? null,
+    })
+    .returning();
+  const domain = `second-${key}.edu`;
+  await db.insert(institutionEmailDomains).values({ institutionId: row.id, domain });
+  return { ...row, domain };
+}
+
+/** Where a fixture account lives. Defaults to the shared Example University. */
+export type PortalOptions = { institutionId?: string | null; domain?: string };
+
+export async function createStudent(
+  overrides: Partial<typeof studentProfiles.$inferInsert> = {},
+  portal: PortalOptions = {},
+) {
+  const institution = portal.institutionId === undefined ? await ensureInstitution() : portal.institutionId;
   const [user] = await db
     .insert(users)
     .values({
-      email: `student-${randomUUID().slice(0, 12)}@example.edu`,
+      email: `student-${randomUUID().slice(0, 12)}@${portal.domain ?? "example.edu"}`,
       role: "student",
       accountStatus: "active",
       institutionId: institution,
@@ -64,12 +94,12 @@ export async function createStudent(overrides: Partial<typeof studentProfiles.$i
   return user;
 }
 
-export async function createResearcher(verified = true) {
-  const institution = await ensureInstitution();
+export async function createResearcher(verified = true, portal: PortalOptions = {}) {
+  const institution = portal.institutionId === undefined ? await ensureInstitution() : portal.institutionId;
   const [user] = await db
     .insert(users)
     .values({
-      email: `researcher-${randomUUID().slice(0, 12)}@example.edu`,
+      email: `researcher-${randomUUID().slice(0, 12)}@${portal.domain ?? "example.edu"}`,
       role: "researcher",
       accountStatus: "active",
       institutionId: institution,
@@ -96,7 +126,9 @@ export async function createOpportunity(
   researcherId: string,
   overrides: Partial<typeof opportunities.$inferInsert> = {},
 ) {
-  const institution = await ensureInstitution();
+  // A posting belongs to its researcher's university unless a test says otherwise.
+  const [owner] = await db.select({ institutionId: users.institutionId }).from(users).where(eq(users.id, researcherId)).limit(1);
+  const institution = owner?.institutionId ?? (await ensureInstitution());
   const [row] = await db
     .insert(opportunities)
     .values({

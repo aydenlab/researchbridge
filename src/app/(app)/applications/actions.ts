@@ -23,6 +23,7 @@ import { runApplicationAnalysis } from "@/lib/ai/application-analysis";
 import { evaluateDeterministic } from "@/lib/criteria/engine";
 import type { ActionResult } from "@/lib/errors";
 import { recordAudit, recordEvent } from "@/lib/events";
+import { inPortal, OTHER_UNIVERSITY_MESSAGE } from "@/lib/institutions";
 import { COURSE_TYPE_ORDER, PAID_COMPENSATION, type CourseTypeOption } from "@/lib/labels";
 import { log } from "@/lib/log";
 import { sendApplicationReceived, sendNewApplicantNotice } from "@/lib/email";
@@ -227,6 +228,9 @@ export async function submitApplicationAction(_prev: ActionResult | null, formDa
 
   if (!canTransition(bundle.application.status, "submitted", "student")) {
     return { ok: false as const, error: "This application has already been submitted." };
+  }
+  if (!inPortal(user, bundle.opportunity.institutionId)) {
+    return { ok: false as const, error: OTHER_UNIVERSITY_MESSAGE };
   }
   if (bundle.opportunity.status !== "published") {
     return { ok: false as const, error: "This position is no longer accepting applications." };

@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { requireAdmin } from "@/lib/auth/permissions";
 import { formatShortDate } from "@/lib/format";
 import { facultyImportSummary, listUnclaimedFaculty } from "@/lib/faculty/import";
+import { listPortalInstitutions } from "@/lib/institutions";
 import { AddFacultyForm } from "./add-form";
 import { FacultyImportForm } from "./import-form";
 
@@ -17,7 +18,12 @@ export const metadata: Metadata = {
 export default async function AdminFacultyPage() {
   await requireAdmin();
 
-  const [summary, unclaimed] = await Promise.all([facultyImportSummary(), listUnclaimedFaculty()]);
+  const [summary, unclaimed, portals] = await Promise.all([
+    facultyImportSummary(),
+    listUnclaimedFaculty(),
+    listPortalInstitutions(),
+  ]);
+  const universities = portals.map((portal) => ({ id: portal.id, name: portal.name }));
 
   return (
     <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 sm:py-10">
@@ -38,14 +44,14 @@ export default async function AdminFacultyPage() {
           title="Add a professor"
           description="Fill in what you know. Only email and name are required, and a profile the person has already confirmed is never overwritten."
         >
-          <AddFacultyForm />
+          <AddFacultyForm universities={universities} />
         </AdminPanel>
 
         <AdminPanel
           title="Import a list"
           description="For many at once. Re-running this is safe. A profile the person has already confirmed is never overwritten."
         >
-          <FacultyImportForm />
+          <FacultyImportForm universities={universities} />
         </AdminPanel>
 
         <AdminPanel

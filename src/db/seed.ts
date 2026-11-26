@@ -103,6 +103,14 @@ const DEPARTMENTS: [string, string][] = [
   ["Department of Computing and Software", "Faculty of Engineering"],
 ];
 
+// A second university, so local development shows two separate portals.
+const WESTERN_FACULTIES = [
+  "Schulich School of Medicine & Dentistry",
+  "Faculty of Health Sciences",
+  "Faculty of Science",
+  "Faculty of Social Science",
+];
+
 async function reset() {
   await db.execute(sql`
     truncate table
@@ -163,9 +171,9 @@ async function main() {
       slug: "western",
       shortName: "Western",
       location: "London, Ontario",
-      gpaScaleName: "4.0 scale",
-      gpaScaleMax: "4",
-      active: false,
+      gpaScaleName: "percentage",
+      gpaScaleMax: "100",
+      active: true,
     })
     .returning();
 
@@ -173,7 +181,13 @@ async function main() {
     { institutionId: pilotInstitution.id, domain: "example.edu" },
     { institutionId: pilotInstitution.id, domain: "alumni.example.edu" },
     { institutionId: western.id, domain: "uwo.ca" },
+    { institutionId: western.id, domain: "kings.uwo.ca" },
+    { institutionId: western.id, domain: "huron.uwo.ca" },
   ]);
+
+  await db.insert(s.institutionFaculties).values(
+    WESTERN_FACULTIES.map((name, index) => ({ institutionId: western.id, name, sortOrder: index })),
+  );
 
   const facultyRows = await db
     .insert(s.institutionFaculties)
@@ -2210,8 +2224,240 @@ async function main() {
     },
   ]);
 
+  // Western's portal: its own researchers, students, and positions, none of
+  // which the Example University accounts above can see or apply to.
+  const westernResearchers = [
+    {
+      email: "whitfordl@uwo.ca",
+      firstName: "Leah",
+      lastName: "Whitford",
+      title: "Associate Professor",
+      department: "Department of Physiology and Pharmacology",
+      faculty: "Schulich School of Medicine & Dentistry",
+      labName: "Neural Circuits Lab",
+      biography:
+        "My lab studies how sleep shapes memory circuits in the hippocampus. Undergraduate students start on behavioural scoring and image analysis before moving to their own question.",
+      fields: ["Neuroscience", "Psychology"],
+    },
+    {
+      email: "osei.k@uwo.ca",
+      firstName: "Kwame",
+      lastName: "Osei",
+      title: "Assistant Professor",
+      department: "School of Kinesiology",
+      faculty: "Faculty of Health Sciences",
+      labName: "Exercise and Healthy Ageing Lab",
+      biography:
+        "We test community exercise programs for older adults and measure what they change in strength, balance, and daily function.",
+      fields: ["Kinesiology", "Rehabilitation Science", "Public Health"],
+    },
+  ];
+
+  const westernResearcherIds: Ids = {};
+  for (const seed of westernResearchers) {
+    const [user] = await db
+      .insert(s.users)
+      .values({
+        email: seed.email,
+        role: "researcher",
+        accountStatus: "active",
+        institutionId: western.id,
+        emailVerifiedAt: now,
+        onboardingCompletedAt: now,
+      })
+      .returning();
+    await db.insert(s.researcherProfiles).values({
+      userId: user.id,
+      firstName: seed.firstName,
+      lastName: seed.lastName,
+      researcherType: "professor",
+      title: seed.title,
+      department: seed.department,
+      faculty: seed.faculty,
+      labName: seed.labName,
+      biography: seed.biography,
+      recruitingOnBehalfOf: "personally",
+      verificationStatus: "verified",
+      approvedAt: now,
+      approvedBy: admin.id,
+      onboardingStep: 4,
+    });
+    await db
+      .insert(s.researcherFields)
+      .values(seed.fields.map((name) => ({ researcherId: user.id, researchFieldId: fields[name] })));
+    westernResearcherIds[seed.email] = user.id;
+  }
+
+  const westernPositions = [
+    {
+      researcher: "whitfordl@uwo.ca",
+      title: "Undergraduate Research Assistant, Sleep and Memory",
+      summary: "Score sleep recordings and help analyse hippocampal imaging in a study of how sleep consolidates memory.",
+      department: "Department of Physiology and Pharmacology",
+      labName: "Neural Circuits Lab",
+      fields: ["Neuroscience", "Psychology"],
+      compensationType: "academic_credit" as const,
+      hoursMin: 8,
+      hoursMax: 12,
+      durations: ["two_semesters" as const],
+      minimumAverage: 80,
+    },
+    {
+      researcher: "osei.k@uwo.ca",
+      title: "Research Assistant, Community Exercise for Older Adults",
+      summary: "Run balance and strength assessments at community sessions and enter the results for a twelve-week trial.",
+      department: "School of Kinesiology",
+      labName: "Exercise and Healthy Ageing Lab",
+      fields: ["Kinesiology", "Rehabilitation Science"],
+      compensationType: "paid" as const,
+      hoursMin: 6,
+      hoursMax: 10,
+      durations: ["one_semester" as const, "summer_only" as const],
+      minimumAverage: null,
+    },
+  ];
+
+  for (const seed of westernPositions) {
+    const [opportunity] = await db
+      .insert(s.opportunities)
+      .values({
+        institutionId: western.id,
+        researcherId: westernResearcherIds[seed.researcher],
+        title: seed.title,
+        slug: `${slugify(seed.title)}-western`,
+        summary: seed.summary,
+        description: `${seed.summary} You will be trained on every procedure before working on your own, and you will meet with the team weekly.`,
+        responsibilities: "Follow the study protocol.\nRecord results carefully.\nAttend the weekly lab meeting.",
+        department: seed.department,
+        labName: seed.labName,
+        status: "published",
+        numberOfOpenings: 2,
+        locationMode: "in_person",
+        location: "London, Ontario",
+        startDate: isoDate(30),
+        hoursPerWeekMin: seed.hoursMin,
+        hoursPerWeekMax: seed.hoursMax,
+        deadline: isoDate(45),
+        compensationType: seed.compensationType,
+        beginnerFriendly: true,
+        draftStep: 9,
+        publishedAt: new Date(now.getTime() - 5 * 86400000),
+      })
+      .returning();
+    await db.insert(s.opportunityDurations).values(seed.durations.map((duration) => ({ opportunityId: opportunity.id, duration })));
+    await db
+      .insert(s.opportunityFields)
+      .values(seed.fields.map((name) => ({ opportunityId: opportunity.id, researchFieldId: fields[name] })));
+    await db.insert(s.opportunityCriteria).values([
+      {
+        opportunityId: opportunity.id,
+        type: "availability" as const,
+        label: `At least ${seed.hoursMin} hours per week`,
+        required: true,
+        importance: "required" as const,
+        config: { minHoursPerWeek: seed.hoursMin },
+        sortOrder: 0,
+      },
+      ...(seed.minimumAverage
+        ? [
+            {
+              opportunityId: opportunity.id,
+              type: "academic_metric" as const,
+              label: `An average of ${seed.minimumAverage} percent or higher`,
+              required: false,
+              importance: "medium" as const,
+              // Western reports grades as percentages, so its minimums are too.
+              config: { minValue: seed.minimumAverage, metricType: "percentage", scaleMax: null },
+              sortOrder: 1,
+            },
+          ]
+        : []),
+    ]);
+    await db.insert(s.opportunityQuestions).values({
+      opportunityId: opportunity.id,
+      type: "long_text",
+      prompt: "What draws you to this project, and what would you like to learn from it?",
+      required: true,
+      config: { maxLength: 2000 },
+      sortOrder: 0,
+    });
+  }
+
+  const westernStudents = [
+    {
+      email: "jnguyen@uwo.ca",
+      firstName: "Jordan",
+      lastName: "Nguyen",
+      program: "Bachelor of Medical Sciences",
+      faculty: "Schulich School of Medicine & Dentistry",
+      yearLevel: 3,
+      average: 86,
+      fields: ["Neuroscience", "Psychology"],
+      summary: "I want to understand how sleep affects learning, and I would like a placement where I can learn imaging analysis.",
+    },
+    {
+      email: "apatel@kings.uwo.ca",
+      firstName: "Anika",
+      lastName: "Patel",
+      program: "Honours Specialization in Kinesiology",
+      faculty: "Faculty of Health Sciences",
+      yearLevel: 2,
+      average: 78,
+      fields: ["Kinesiology", "Public Health"],
+      summary: "I coach a seniors' fitness class on weekends and want to learn how exercise programs are evaluated.",
+    },
+  ];
+
+  for (const seed of westernStudents) {
+    const [user] = await db
+      .insert(s.users)
+      .values({
+        email: seed.email,
+        role: "student",
+        accountStatus: "active",
+        institutionId: western.id,
+        emailVerifiedAt: now,
+        onboardingCompletedAt: now,
+      })
+      .returning();
+    await db.insert(s.studentProfiles).values({
+      userId: user.id,
+      firstName: seed.firstName,
+      lastName: seed.lastName,
+      degreeLevel: "undergraduate",
+      program: seed.program,
+      faculty: seed.faculty,
+      yearLevel: seed.yearLevel,
+      graduationYear: now.getFullYear() + (5 - seed.yearLevel),
+      researchInterestSummary: seed.summary,
+      weeklyHours: 10,
+      semesters: ["Fall", "Winter"],
+      summerAvailable: true,
+      locationPreference: "in_person",
+      programCategory: "health_sciences",
+      profileCompletion: 85,
+      onboardingStep: 8,
+    });
+    await db.insert(s.studentDurations).values([{ studentId: user.id, duration: "two_semesters" as const }]);
+    await db.insert(s.studentCompensationPreferences).values([
+      { studentId: user.id, preference: "academic_credit" as const },
+      { studentId: user.id, preference: "paid" as const },
+    ]);
+    await db.insert(s.studentAcademicRecords).values({
+      studentId: user.id,
+      metricType: "percentage",
+      value: String(seed.average),
+      scaleMax: null,
+      label: "Cumulative average",
+    });
+    await db
+      .insert(s.studentResearchInterests)
+      .values(seed.fields.map((name) => ({ studentId: user.id, researchFieldId: fields[name] })));
+  }
+
   console.log("seed complete");
-  console.log(`  institutions: 2`);
+  console.log(`  institutions: 2 (Example University, and Western University with its own portal)`);
+  console.log(`  western: ${westernResearchers.length} researchers, ${westernStudents.length} students, ${westernPositions.length} positions`);
   console.log(`  researchers: ${researcherSeeds.length}`);
   console.log(`  faculty awaiting claim: ${prefilledFaculty.length}`);
   console.log(`  students: ${studentSeeds.length}`);

@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { applications, db, directMessages, follows, opportunities, users } from "@/db";
-import { canViewPerson, SAME_ROLE_MESSAGE_REASON, type Viewable } from "@/lib/visibility";
+import { canViewPerson, OTHER_UNIVERSITY_MESSAGE_REASON, SAME_ROLE_MESSAGE_REASON, type Viewable } from "@/lib/visibility";
 import { loadPeople, type PersonSummary } from "./social";
 
 /**
@@ -18,18 +18,19 @@ import { loadPeople, type PersonSummary } from "./social";
  * exists to replace, and the follow costs the researcher one click when they
  * want to hear from someone.
  *
- * Once a conversation exists in either direction, both sides can reply freely.
+ * Once a conversation exists in either direction, both sides can reply freely,
+ * as long as both are still in the same university's portal.
  */
 export type MessagePermission = { allowed: true } | { allowed: false; reason: string };
 
 export async function canMessage(
-  sender: { id: string; role: "student" | "researcher" | "admin" | null },
+  sender: Viewable,
   recipientId: string,
 ): Promise<MessagePermission> {
   if (sender.id === recipientId) return { allowed: false, reason: "You cannot message yourself." };
 
   const recipientRows = await db
-    .select({ role: users.role, accountStatus: users.accountStatus })
+    .select({ role: users.role, accountStatus: users.accountStatus, institutionId: users.institutionId })
     .from(users)
     .where(eq(users.id, recipientId))
     .limit(1);
@@ -41,8 +42,11 @@ export async function canMessage(
 
   if (sender.role === "admin") return { allowed: true };
 
-  if (!canViewPerson(sender, { id: recipientId, role: recipient.role })) {
-    return { allowed: false, reason: SAME_ROLE_MESSAGE_REASON };
+  if (!canViewPerson(sender, { id: recipientId, role: recipient.role, institutionId: recipient.institutionId })) {
+    return {
+      allowed: false,
+      reason: sender.role === recipient.role ? SAME_ROLE_MESSAGE_REASON : OTHER_UNIVERSITY_MESSAGE_REASON,
+    };
   }
 
   // An existing conversation always stays open.

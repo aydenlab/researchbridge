@@ -1,6 +1,6 @@
 export type PersonRole = "student" | "researcher" | "admin" | null;
 
-export type Viewable = { id: string; role: PersonRole };
+export type Viewable = { id: string; role: PersonRole; institutionId: string | null };
 
 /**
  * Who a signed-in account is allowed to browse.
@@ -11,6 +11,10 @@ export type Viewable = { id: string; role: PersonRole };
  * rather than only on the directory pages, keeps the follow graph and the inbox
  * pointed across the divide instead of drifting into a peer feed.
  *
+ * Each university is its own portal, so the other side has to be at the same
+ * university as well. A Western student never sees a McMaster researcher, and
+ * the follow, referral, and message paths all run through this check.
+ *
  * Admins see everyone, because moderating requires it, and everyone can see an
  * admin so a message from support is never a conversation with a blank.
  */
@@ -18,7 +22,14 @@ export function canViewPerson(viewer: Viewable, target: Viewable): boolean {
   if (viewer.id === target.id) return true;
   if (viewer.role === "admin") return true;
   if (!viewer.role || !target.role) return false;
-  return viewer.role !== target.role;
+  if (viewer.role === target.role) return false;
+  if (target.role === "admin") return true;
+  return sameInstitution(viewer.institutionId, target.institutionId);
+}
+
+/** Two accounts in the same university's portal. No university matches nothing. */
+export function sameInstitution(a: string | null, b: string | null): boolean {
+  return a !== null && a === b;
 }
 
 /** The counterpart side of the platform, or null when the viewer sees both. */
@@ -30,3 +41,6 @@ export function counterpartRole(role: PersonRole): "student" | "researcher" | nu
 
 export const SAME_ROLE_MESSAGE_REASON =
   "ResearchBridge connects students with researchers, so this account is not one you can write to.";
+
+export const OTHER_UNIVERSITY_MESSAGE_REASON =
+  "This person is in another university's portal. You can write to students and researchers at your own university.";

@@ -80,6 +80,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         email={user.email}
         photoFileId={user.photoFileId}
         roleLabel={ROLE_LABELS[user.role] ?? "Member"}
+        portalLabel={user.role === "admin" ? "All universities" : (user.institutionShortName ?? user.institutionName)}
+        portalName={user.role === "admin" ? null : user.institutionName}
         unreadCount={unread}
         unreadMessageCount={unreadMessages}
       />

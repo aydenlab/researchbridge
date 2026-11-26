@@ -54,6 +54,7 @@ async function signIn(verified: boolean) {
     accountStatus: "active",
     institutionId: user.institutionId,
     institutionName: "Example University",
+    institutionShortName: "Example University",
     institutionSlug: "example-university",
     emailVerifiedAt: user.emailVerifiedAt,
     onboardingCompletedAt: user.onboardingCompletedAt,

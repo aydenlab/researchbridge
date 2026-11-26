@@ -6,6 +6,7 @@ import { OpportunityFilters, type FilterGroup } from "@/components/app/opportuni
 import { PageHeader } from "@/components/app/page-header";
 import { Badge, Tag } from "@/components/ui/badge";
 import { requireRoleOrAdmin } from "@/lib/auth/permissions";
+import { portalScope } from "@/lib/institutions";
 import { RESEARCHER_TYPE_LABELS } from "@/lib/labels";
 import { searchResearchers } from "@/lib/queries/directory";
 import { listFollowingIds } from "@/lib/queries/social";
@@ -30,6 +31,7 @@ export default async function ResearcherDirectoryPage({
   const params = await searchParams;
 
   const filters = {
+    institutionId: portalScope(user),
     q: typeof params.q === "string" ? params.q.trim() : undefined,
     researcherTypes: toArray(params.researcherType),
     fields: toArray(params.field),

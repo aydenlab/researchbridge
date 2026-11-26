@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import {
   applications,
@@ -189,8 +189,18 @@ export async function pendingResearchers() {
     .orderBy(desc(researcherProfiles.createdAt));
 }
 
-export async function adminUsers(role?: string, search?: string) {
-  const conditions = [];
+/**
+ * An admin list narrowed to one university portal by slug, or to accounts in
+ * no portal with "none". Anything else leaves the list across every portal.
+ */
+function portalFilter(column: typeof users.institutionId | typeof opportunities.institutionId, university?: string) {
+  if (!university) return [];
+  if (university === "none") return [isNull(column)];
+  return [inArray(column, db.select({ id: institutions.id }).from(institutions).where(eq(institutions.slug, university)))];
+}
+
+export async function adminUsers(role?: string, search?: string, university?: string) {
+  const conditions = [...portalFilter(users.institutionId, university)];
   if (role && ["student", "researcher", "admin"].includes(role)) {
     conditions.push(eq(users.role, role as "student" | "researcher" | "admin"));
   }
@@ -208,6 +218,7 @@ export async function adminUsers(role?: string, search?: string) {
       onboardingCompletedAt: users.onboardingCompletedAt,
       lastLoginAt: users.lastLoginAt,
       createdAt: users.createdAt,
+      institutionId: users.institutionId,
       institutionName: institutions.name,
       studentFirst: studentProfiles.firstName,
       studentLast: studentProfiles.lastName,
@@ -226,8 +237,8 @@ export async function adminUsers(role?: string, search?: string) {
     .limit(300);
 }
 
-export async function adminOpportunities(status?: string) {
-  const conditions = [];
+export async function adminOpportunities(status?: string, university?: string) {
+  const conditions = [...portalFilter(opportunities.institutionId, university)];
   if (status && ["draft", "published", "closed", "unpublished", "archived"].includes(status)) {
     conditions.push(eq(opportunities.status, status as "draft" | "published" | "closed" | "unpublished" | "archived"));
   }
@@ -266,7 +277,7 @@ export async function adminOpportunities(status?: string) {
   return rows.map((row) => ({ ...row, applicationCount: map.get(row.id) ?? 0 }));
 }
 
-export async function adminApplications() {
+export async function adminApplications(university?: string) {
   return db
     .select({
       id: applications.id,
@@ -286,7 +297,7 @@ export async function adminApplications() {
     .innerJoin(researcherProfiles, eq(researcherProfiles.userId, opportunities.researcherId))
     .innerJoin(studentProfiles, eq(studentProfiles.userId, applications.studentId))
     .leftJoin(institutions, eq(institutions.id, opportunities.institutionId))
-    .where(ne(applications.status, "draft"))
+    .where(and(ne(applications.status, "draft"), ...portalFilter(opportunities.institutionId, university)))
     .orderBy(desc(applications.submittedAt))
     .limit(300);
 }
@@ -351,4 +362,55 @@ export async function recentStatusChanges(limit = 15) {
     .innerJoin(opportunities, eq(opportunities.id, applications.opportunityId))
     .orderBy(desc(applicationStatusHistory.createdAt))
     .limit(limit);
+}
+
+export type PortalBreakdownRow = {
+  id: string;
+  slug: string;
+  name: string;
+  active: boolean;
+  students: number;
+  researchers: number;
+  published: number;
+  submitted: number;
+};
+
+/**
+ * The pilot numbers split by university portal, so an admin can see whether a
+ * newly opened university is getting traction without filtering every list.
+ */
+export async function portalBreakdown(): Promise<PortalBreakdownRow[]> {
+  const [rows, people, postings, submitted] = await Promise.all([
+    db
+      .select({ id: institutions.id, slug: institutions.slug, name: institutions.name, active: institutions.active })
+      .from(institutions)
+      .orderBy(institutions.name),
+    db
+      .select({ institutionId: users.institutionId, role: users.role, value: count() })
+      .from(users)
+      .where(ne(users.accountStatus, "disabled"))
+      .groupBy(users.institutionId, users.role),
+    db
+      .select({ institutionId: opportunities.institutionId, value: count() })
+      .from(opportunities)
+      .where(eq(opportunities.status, "published"))
+      .groupBy(opportunities.institutionId),
+    db
+      .select({ institutionId: opportunities.institutionId, value: count() })
+      .from(applications)
+      .innerJoin(opportunities, eq(opportunities.id, applications.opportunityId))
+      .where(ne(applications.status, "draft"))
+      .groupBy(opportunities.institutionId),
+  ]);
+
+  const peopleCount = (institutionId: string, role: "student" | "researcher") =>
+    people.find((row) => row.institutionId === institutionId && row.role === role)?.value ?? 0;
+
+  return rows.map((row) => ({
+    ...row,
+    students: peopleCount(row.id, "student"),
+    researchers: peopleCount(row.id, "researcher"),
+    published: postings.find((entry) => entry.institutionId === row.id)?.value ?? 0,
+    submitted: submitted.find((entry) => entry.institutionId === row.id)?.value ?? 0,
+  }));
 }

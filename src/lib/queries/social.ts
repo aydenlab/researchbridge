@@ -8,6 +8,7 @@ export type PersonSummary = {
   role: "student" | "researcher" | "admin" | null;
   displayName: string;
   headline: string | null;
+  institutionId: string | null;
   institutionName: string | null;
 };
 
@@ -25,6 +26,7 @@ export async function loadPeople(userIds: string[]): Promise<Map<string, PersonS
       id: users.id,
       email: users.email,
       role: users.role,
+      institutionId: users.institutionId,
       institutionName: institutions.name,
       studentFirst: studentProfiles.firstName,
       studentLast: studentProfiles.lastName,
@@ -54,6 +56,7 @@ export async function loadPeople(userIds: string[]): Promise<Map<string, PersonS
       role: row.role,
       displayName: researcher ?? student ?? row.email.split("@")[0],
       headline: headline || null,
+      institutionId: row.institutionId,
       institutionName: row.institutionName,
     });
   }
@@ -147,8 +150,9 @@ export async function sharedConnectionIds(viewer: Viewable, subjectId: string): 
 
 /**
  * People worth following that the viewer has not followed yet. Only the other
- * side of the platform is suggested: suggesting peers would be the fastest way
- * to turn the follow graph into something nobody here needs.
+ * side of the platform, at the viewer's own university, is suggested:
+ * suggesting peers would be the fastest way to turn the follow graph into
+ * something nobody here needs.
  */
 export async function suggestedPeopleIds(viewer: Viewable, limit = 12): Promise<string[]> {
   const alreadyFollowing = await listFollowingIds(viewer.id);
@@ -164,6 +168,7 @@ export async function suggestedPeopleIds(viewer: Viewable, limit = 12): Promise<
         sql`${users.role} is not null`,
         notInArray(users.id, excluded),
         ...(wanted ? [eq(users.role, wanted)] : []),
+        ...(viewer.role === "admin" ? [] : [viewer.institutionId ? eq(users.institutionId, viewer.institutionId) : sql`false`]),
       ),
     )
     .orderBy(desc(users.createdAt))

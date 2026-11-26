@@ -15,6 +15,7 @@ function session(
     accountStatus: "active",
     institutionId: null,
     institutionName: null,
+    institutionShortName: null,
     institutionSlug: null,
     emailVerifiedAt: new Date(),
     onboardingCompletedAt: new Date(),

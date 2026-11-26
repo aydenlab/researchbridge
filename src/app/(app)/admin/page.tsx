@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AdminPanel, MetricGrid } from "@/components/app/admin-ui";
+import { AdminPanel, DataTable, MetricGrid } from "@/components/app/admin-ui";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth/permissions";
 import { STATUS_LABELS, type ApplicationStatus } from "@/lib/application-status";
 import { formatShortDate } from "@/lib/format";
-import { pendingResearchers, pilotMetrics, recentStatusChanges, statusDistribution } from "@/lib/queries/admin";
+import { pendingResearchers, pilotMetrics, portalBreakdown, recentStatusChanges, statusDistribution } from "@/lib/queries/admin";
 
 export const metadata: Metadata = {
   title: "Pilot overview",
@@ -17,11 +17,12 @@ export const metadata: Metadata = {
 export default async function AdminOverviewPage() {
   await requireAdmin();
 
-  const [metrics, pending, distribution, changes] = await Promise.all([
+  const [metrics, pending, distribution, changes, portals] = await Promise.all([
     pilotMetrics(),
     pendingResearchers(),
     statusDistribution(),
     recentStatusChanges(12),
+    portalBreakdown(),
   ]);
 
   const awaiting = pending.filter((row) => row.verificationStatus === "pending" || row.verificationStatus === "needs_review");
@@ -59,6 +60,45 @@ export default async function AdminOverviewPage() {
       ) : null}
 
       <MetricGrid metrics={metrics.headline} />
+
+      {portals.length > 1 ? (
+        <div className="mt-6">
+          <AdminPanel title="By university" description="Each university is its own portal. Students and researchers only see their own.">
+            <DataTable
+              caption="Pilot activity by university"
+              empty="No universities yet."
+              columns={["University", "Students", "Researchers", "Published positions", "Submitted applications"]}
+              rows={portals.map((portal) => [
+                <div key={`${portal.id}-name`} className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href={`/admin/users?university=${portal.slug}`}
+                    className="text-[13.5px] font-medium text-ink underline decoration-line-strong underline-offset-4 hover:text-forest"
+                  >
+                    {portal.name}
+                  </Link>
+                  {portal.active ? null : <Badge tone="neutral">Inactive</Badge>}
+                </div>,
+                String(portal.students),
+                String(portal.researchers),
+                <Link
+                  key={`${portal.id}-published`}
+                  href={`/admin/opportunities?university=${portal.slug}`}
+                  className="underline decoration-line-strong underline-offset-4 hover:text-forest"
+                >
+                  {portal.published}
+                </Link>,
+                <Link
+                  key={`${portal.id}-submitted`}
+                  href={`/admin/applications?university=${portal.slug}`}
+                  className="underline decoration-line-strong underline-offset-4 hover:text-forest"
+                >
+                  {portal.submitted}
+                </Link>,
+              ])}
+            />
+          </AdminPanel>
+        </div>
+      ) : null}
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <AdminPanel title="Funnel" description="Where participants are in the pilot.">

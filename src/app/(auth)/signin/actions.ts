@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { db, studentProfiles, users } from "@/db";
+import { db, institutions, studentProfiles, users } from "@/db";
 import {
   assertVerifiableEmail,
   consumeVerificationCode,
@@ -27,7 +27,9 @@ async function clientIp(): Promise<string | undefined> {
   return forwarded?.split(",")[0]?.trim() ?? undefined;
 }
 
-export async function requestCodeAction(_prev: ActionResult<{ email: string }> | null, formData: FormData) {
+export type CodeRequest = { email: string; institutionName: string | null };
+
+export async function requestCodeAction(_prev: ActionResult<CodeRequest> | null, formData: FormData) {
   const parsed = parseForm(requestCodeSchema, formData);
   if (!parsed.ok) return parsed.result;
 
@@ -36,7 +38,12 @@ export async function requestCodeAction(_prev: ActionResult<{ email: string }> |
   try {
     assertVerifiableEmail(email);
 
-    const existing = await db.select({ id: users.id, role: users.role, accountStatus: users.accountStatus }).from(users).where(eq(users.email, email)).limit(1);
+    const existing = await db
+      .select({ id: users.id, role: users.role, accountStatus: users.accountStatus, institutionName: institutions.name })
+      .from(users)
+      .leftJoin(institutions, eq(institutions.id, users.institutionId))
+      .where(eq(users.email, email))
+      .limit(1);
     const account = existing[0];
 
     if (account?.accountStatus === "disabled" || account?.accountStatus === "suspended") {
@@ -61,7 +68,10 @@ export async function requestCodeAction(_prev: ActionResult<{ email: string }> |
     }
 
     await recordAudit({ action: "verification_code_requested", subjectType: "email", detail: { email }, ip });
-    return { ok: true as const, data: { email } };
+    // Shown on the code screen so a person can see which portal they are about
+    // to enter before they type the code.
+    const institutionName = account?.institutionName ?? (await resolveInstitutionForEmail(email))?.name ?? null;
+    return { ok: true as const, data: { email, institutionName } };
   } catch (error) {
     return toActionError(error, "request_code_failed");
   }
@@ -139,17 +149,29 @@ export async function verifyCodeAction(_prev: ActionResult | null, formData: For
       });
       log.warn("bootstrap_admin_promoted", { userId: account.id });
     } else {
+      // An account created before its university was on the platform has no
+      // portal yet. Its email domain settles that the moment it is recognised.
+      const institution =
+        !account.institutionId && account.role !== "admin" ? await resolveInstitutionForEmail(normalized) : null;
       await db
         .update(users)
-        .set({ emailVerifiedAt: account.emailVerifiedAt ?? new Date(), lastLoginAt: new Date(), accountStatus: account.accountStatus === "pending" ? "active" : account.accountStatus })
+        .set({
+          emailVerifiedAt: account.emailVerifiedAt ?? new Date(),
+          lastLoginAt: new Date(),
+          accountStatus: account.accountStatus === "pending" ? "active" : account.accountStatus,
+          ...(institution ? { institutionId: institution.id } : {}),
+        })
         .where(eq(users.id, account.id));
+      if (institution) account = { ...account, institutionId: institution.id };
     }
 
     const store = await headers();
     await createSession(account.id, store.get("user-agent") ?? undefined);
     await recordAudit({ actorId: account.id, action: "signed_in", subjectType: "user", subjectId: account.id });
 
-    if (!account.role) destination = "/onboarding";
+    // An address that names no university chooses one before anything else.
+    if (account.role !== "admin" && !account.institutionId) destination = "/onboarding/university";
+    else if (!account.role) destination = "/onboarding";
     else if (!account.onboardingCompletedAt) {
       destination = account.role === "researcher" ? "/onboarding/researcher" : account.role === "student" ? "/onboarding/student" : "/admin";
     } else if (account.role === "admin") destination = "/admin";

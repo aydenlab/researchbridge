@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { db, researcherFields, researchFields, researcherProfiles } from "@/db";
 import { photoUrl } from "@/components/app/avatar";
 import { OnboardingShell, type Step } from "@/components/app/onboarding-shell";
-import { requireUser } from "@/lib/auth/permissions";
+import { requireInstitutionChosen, requireUser } from "@/lib/auth/permissions";
 import { DISCIPLINES, OTHER_DISCIPLINE_SLUG, disciplinesForAreaSlugs } from "@/lib/disciplines";
 import { RESEARCHER_TYPE_LABELS, labelOr } from "@/lib/labels";
 import { listDepartments, listFaculties, listResearchFields } from "@/lib/queries/taxonomy";
@@ -39,6 +39,7 @@ export default async function ResearcherOnboardingPage({
   searchParams: Promise<{ step?: string }>;
 }) {
   const user = await requireUser();
+  requireInstitutionChosen(user);
   if (user.role !== "researcher") redirect("/onboarding");
 
   const rows = await db.select().from(researcherProfiles).where(eq(researcherProfiles.userId, user.id)).limit(1);

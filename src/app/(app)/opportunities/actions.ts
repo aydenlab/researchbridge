@@ -8,6 +8,7 @@ import { requireStudent } from "@/lib/auth/permissions";
 import { toActionError } from "@/lib/action-utils";
 import type { ActionResult } from "@/lib/errors";
 import { recordEvent } from "@/lib/events";
+import { inPortal, OTHER_UNIVERSITY_MESSAGE } from "@/lib/institutions";
 
 export async function toggleSavedAction(_prev: ActionResult | null, formData: FormData) {
   const user = await requireStudent();
@@ -17,6 +18,14 @@ export async function toggleSavedAction(_prev: ActionResult | null, formData: Fo
   if (!opportunityId) return { ok: false as const, error: "That opportunity could not be found." };
 
   try {
+    const [opportunity] = await db
+      .select({ institutionId: opportunities.institutionId })
+      .from(opportunities)
+      .where(eq(opportunities.id, opportunityId))
+      .limit(1);
+    if (!opportunity) return { ok: false as const, error: "That opportunity could not be found." };
+    if (!inPortal(user, opportunity.institutionId)) return { ok: false as const, error: OTHER_UNIVERSITY_MESSAGE };
+
     const existing = await db
       .select({ opportunityId: savedOpportunities.opportunityId })
       .from(savedOpportunities)
@@ -53,13 +62,19 @@ export async function startApplicationAction(_prev: ActionResult | null, formDat
 
   try {
     const rows = await db
-      .select({ id: opportunities.id, status: opportunities.status, slug: opportunities.slug })
+      .select({
+        id: opportunities.id,
+        status: opportunities.status,
+        slug: opportunities.slug,
+        institutionId: opportunities.institutionId,
+      })
       .from(opportunities)
       .where(eq(opportunities.id, opportunityId))
       .limit(1);
 
     const opportunity = rows[0];
     if (!opportunity) return { ok: false as const, error: "That opportunity could not be found." };
+    if (!inPortal(user, opportunity.institutionId)) return { ok: false as const, error: OTHER_UNIVERSITY_MESSAGE };
     if (opportunity.status !== "published") {
       return { ok: false as const, error: "This position is no longer accepting applications." };
     }

@@ -38,6 +38,8 @@ export function OpportunityActions({
   acceptingApplications,
   closedReason,
   applyLabel = "Apply to this project",
+  institution = null,
+  otherPortal = false,
 }: {
   opportunityId: string;
   slug: string;
@@ -50,6 +52,10 @@ export function OpportunityActions({
   closedReason: string | null;
   /** What starting an application is called on this listing. */
   applyLabel?: string;
+  /** The university this posting belongs to. */
+  institution?: { name: string; slug: string } | null;
+  /** The viewer is signed in to a different university's portal. */
+  otherPortal?: boolean;
 }) {
   const [saveState, saveAction] = useActionState<ActionResult | null, FormData>(toggleSavedAction, null);
   const [applyState, applyAction] = useActionState<ActionResult | null, FormData>(startApplicationAction, null);
@@ -58,14 +64,34 @@ export function OpportunityActions({
     return (
       <div className="flex flex-col gap-2.5">
         <Link
-          href="/signin"
+          href={institution ? `/signin?university=${encodeURIComponent(institution.slug)}` : "/signin"}
           className="inline-flex h-11 items-center justify-center rounded-full bg-ink px-6 text-[15px] font-medium text-white transition-transform hover:scale-[1.03]"
         >
           Sign in to apply
         </Link>
         <p className="text-[12.5px] leading-5 text-muted">
-          Students in the pilot sign in with an institutional email address. There is no password to create.
+          {institution
+            ? `Students at ${institution.name} sign in with their university email address. There is no password to create.`
+            : "Students in the pilot sign in with an institutional email address. There is no password to create."}
         </p>
+      </div>
+    );
+  }
+
+  if (otherPortal) {
+    return (
+      <div className="flex flex-col gap-2.5">
+        <p className="rounded-[8px] border border-line bg-shell px-3 py-2.5 text-[13px] leading-6 text-muted">
+          {institution
+            ? `This position is at ${institution.name}, which has its own portal. You can apply to positions at your own university.`
+            : "This position belongs to another university's portal. You can apply to positions at your own university."}
+        </p>
+        <Link
+          href="/opportunities"
+          className="inline-flex h-11 items-center justify-center rounded-full border border-line-strong bg-white px-6 text-[15px] font-medium text-ink transition-colors hover:bg-shell"
+        >
+          Positions at your university
+        </Link>
       </div>
     );
   }

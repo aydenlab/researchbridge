@@ -16,7 +16,7 @@ const ASSURANCES = [
   "Compensation stated before you apply",
 ];
 
-export function Hero() {
+export function Hero({ badge = "Currently piloting at one university" }: { badge?: string }) {
   return (
     <section className="relative px-4 pb-0 pt-2 sm:px-6">
       <div
@@ -37,7 +37,7 @@ export function Hero() {
               }}
             >
               <span className="text-[13px] font-medium tracking-[0.14px] text-white">
-                Currently piloting at one university
+                {badge}
               </span>
             </span>
 

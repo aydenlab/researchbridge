@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bookmark, CalendarClock, Clock, MapPin, Users } from "lucide-react";
+import { Bookmark, CalendarClock, Clock, Landmark, MapPin, Users } from "lucide-react";
 import { Badge, Tag } from "@/components/ui/badge";
 import { cn } from "@/components/ui/cn";
 import { deadlineNote, hoursLabel } from "@/lib/format";
@@ -11,11 +11,14 @@ export function OpportunityCard({
   item,
   saved = false,
   applied = false,
+  showInstitution = false,
   className,
 }: {
   item: OpportunityListItem;
   saved?: boolean;
   applied?: boolean;
+  /** Set when the list spans more than one university, so each card says which. */
+  showInstitution?: boolean;
   className?: string;
 }) {
   const deadline = deadlineNote(item.deadline);
@@ -44,6 +47,12 @@ export function OpportunityCard({
             {item.department ? `, ${item.department}` : ""}
             {item.labName ? ` (${item.labName})` : ""}
           </p>
+          {showInstitution && item.institutionName ? (
+            <p className="mt-1 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-forest">
+              <Landmark className="size-3.5" aria-hidden="true" />
+              {item.institutionName}
+            </p>
+          ) : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-2">

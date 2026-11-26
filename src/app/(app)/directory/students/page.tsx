@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { Badge, Tag } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { requireRoleOrAdmin } from "@/lib/auth/permissions";
+import { portalScope } from "@/lib/institutions";
 import {
   COMPENSATION_PREFERENCE_LABELS,
   COMPENSATION_PREFERENCE_ORDER,
@@ -44,6 +45,7 @@ export default async function StudentDirectoryPage({
   const params = await searchParams;
 
   const filters = {
+    institutionId: portalScope(user),
     q: typeof params.q === "string" ? params.q.trim() : undefined,
     programCategories: toArray(params.program),
     courseTypes: toArray(params.courseType),

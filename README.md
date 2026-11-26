@@ -4,7 +4,7 @@ ResearchBridge connects students with open research opportunities at their unive
 
 Students build one profile, browse positions that are actively recruiting, and apply to the projects that interest them. Researchers post a real opening, state the criteria that matter for that project, and review applications organised around those criteria.
 
-The first pilot runs at **Example University in September 2026**, starting with Health Sciences and Life Sciences.
+ResearchBridge runs a separate portal for each university on one deployment, starting with **McMaster University** (`@mcmaster.ca`) and **Western University** (`@uwo.ca`, plus `@kings.uwo.ca` and `@huron.uwo.ca` for its affiliated colleges), in Health Sciences and Life Sciences. A student or researcher belongs to exactly one university, decided by their email address, and only ever sees, applies to, messages, and reviews people and positions at that university. Adding another university is configuration, not code: see [Universities and portals](#universities-and-portals).
 
 ---
 
@@ -45,6 +45,11 @@ Open http://localhost:3000.
 | Researcher (awaiting approval) | `p.vasquez@example.edu` |
 | Student with applications | `adeyemij@example.edu` |
 | First-year student, no experience | `obrienk@example.edu` |
+| Western researcher (verified) | `whitfordl@uwo.ca` |
+| Western student | `jnguyen@uwo.ca` |
+| Western student at an affiliated college | `apatel@kings.uwo.ca` |
+
+The seed creates two portals, a fictional Example University standing in for the pilot and Western University, so local development always shows the separation. Migration `0018` adds McMaster on any database that does not already have an institution owning `mcmaster.ca`, but `db:seed` truncates institutions after migrating, so a seeded database has the two portals above.
 
 ---
 
@@ -112,17 +117,23 @@ Integrity is enforced in the database as well as in application code: unique use
 ## Testing
 
 ```bash
-npm run test         # 563 tests
+npm run test         # 595 tests
 npm run typecheck
 npm run check        # typecheck, tests, and a production build
 ```
 
 Tests run against an in-memory PGlite instance created in `tests/setup.ts`, migrated with the real migration files. Nothing touches the development database.
 
+`scripts/e2e-universities.mjs` drives a real browser through both portals: the public university pages, signing in at each university, applying and posting inside a portal, being refused across portals, choosing a university from a hospital address, and the admin views. Run it against a dev server seeded with `db:seed`, with `EMAIL_PROVIDER=console` so it can read codes from the log:
+
+```bash
+RB_BASE=http://localhost:3000 RB_DEV_LOG=/path/to/dev.log node scripts/e2e-universities.mjs
+```
+
 Coverage:
 
 - **Unit** grading scale handling, deterministic criteria, weight normalisation, the posting form's sliders becoming criteria, permission and status transition rules, and HTML form parsing including the single-checkbox case.
-- **Integration** verification code lifecycle and rate limiting, posting a position from the one-page form, creating a Future Research Opportunity from a profile, rescoring rule-based criteria on submitted applications, duplicate application prevention, snapshot immutability, criterion persistence, opportunity search and filtering, database constraints, researcher and student authorisation boundaries.
+- **Integration** separate university portals (listings, directories, messaging, follow suggestions, saving and applying across universities, choosing a university, faculty import into a university, and the migration's backfill of existing accounts), verification code lifecycle and rate limiting, posting a position from the one-page form, creating a Future Research Opportunity from a profile, rescoring rule-based criteria on submitted applications, duplicate application prevention, snapshot immutability, criterion persistence, opportunity search and filtering, database constraints, researcher and student authorisation boundaries.
 - **AI** structured output parsing, schema rejection, provider errors, rate limits, missing API key, invented criterion ids, prompt injection inside application text, and the paid-position restriction.
 
 ---
@@ -176,14 +187,36 @@ Two optional extras:
 
 ## First sign in on a new database
 
-A freshly migrated database has no institutions, and sign in requires an email domain that belongs to one. `ADMIN_EMAILS` breaks that circle.
+A freshly migrated database already has McMaster and Western, from migration `0018`. `ADMIN_EMAILS` gives you an administrator account to manage them.
 
 1. Set `ADMIN_EMAILS` to your own address before the first deploy.
-2. Go to `/signin` and enter that address. You are issued a code even though no institution matches it, and the account is created as an administrator. The promotion is written to the audit log.
-3. Open `/admin/institutions`, add the university, and list its email domains.
+2. Go to `/signin` and enter that address. The account is created as an administrator, outside every portal, and the promotion is written to the audit log.
+3. Open `/admin/institutions` to add further universities or adjust domains.
 4. Students and researchers with a matching address can now create accounts themselves at `/signin`.
 
 Removing an address from `ADMIN_EMAILS` does not demote an existing account. Change the role from `/admin/users`.
+
+---
+
+## Universities and portals
+
+Every student, researcher, and posting belongs to one university, stored as `institution_id`. Administrators belong to none and see all of them.
+
+**How an account gets its university.** At sign in the email domain is looked up in `institution_email_domains`. A recognised address is placed immediately and cannot pick another university. An address the platform does not recognise, which in practice is mostly hospital and institute email for clinical faculty, is sent to `/onboarding/university` before anything else and chooses once. Only an administrator can move an account afterwards, from `/admin/users`, and a researcher's postings move with them.
+
+**What a portal limits.** All of it lives behind `portalScope` and `inPortal` in `src/lib/institutions.ts` and `canViewPerson` in `src/lib/visibility.ts`:
+
+- Opportunity and review listings, the dashboard, saved positions, and recommendations list only the viewer's university.
+- The student and researcher directories, follow suggestions, profile pages, referrals, referral letters, and messaging only connect people at the same university. An administrator is reachable from every portal.
+- Saving, starting, and submitting an application are refused server side for another university's posting, whatever the page showed.
+- A posting page stays public, as before, and says which university it belongs to. A signed-in account from another university is told the position is in another portal instead of being offered an apply button.
+- Signed-out visitors browse every university at `/opportunities` and can narrow it with the University filter. `/universities` and `/universities/<slug>` describe each portal, and sign-up links carry `?university=<slug>` so the form asks for the right address.
+
+**Grading scales.** Each university's `gpa_scale_name` and `gpa_scale_max` decide the scale a researcher types a minimum grade on. McMaster stays on 12 points, exactly as before; Western is in percentages. Matching still compares every scale through the 12 point bands in `src/lib/gpa.ts`.
+
+**Adding a university.** Open `/admin/institutions`, add it with its email domains and grading scale, and it appears on the landing page, `/universities`, the sign-in form, and the admin filters. Faculty lists can be imported straight into it from `/admin/faculty`.
+
+**Migration `0018`.** It creates McMaster and Western where they do not exist, gives Western its faculty and department lists, and files existing accounts: first by email domain, then every student and researcher still without a university under McMaster, which was the only portal before this change. Accounts that never chose a role, and administrators, are left unassigned. Postings take their researcher's university. Every statement is idempotent.
 
 ---
 
@@ -192,10 +225,10 @@ Removing an address from `ADMIN_EMAILS` does not demote an existing account. Cha
 ```
 src/
   app/
-    (marketing)/        public site: landing, about, how it works, FAQ, legal, waitlist
+    (marketing)/        public site: landing, universities, about, how it works, FAQ, legal, waitlist
     (auth)/             email code sign in
     (app)/              authenticated product
-      onboarding/       role choice, 8-step student profile, researcher profile
+      onboarding/       university choice, role choice, 8-step student profile, researcher profile
       opportunities/    discovery, detail, save and apply entry points
       reviews/          open systematic, scoping, and general reviews
       directory/        two-way browse: students for researchers, researchers for students
@@ -337,6 +370,8 @@ Semantic HTML, keyboard reachable controls, visible focus outlines, labelled fie
 - The end to end suite in `scripts/run-e2e.sh` runs against `next dev` because the PGlite fallback cannot be shared across the production server's workers. Point `DATABASE_URL` at a real PostgreSQL instance to run it against `next start`.
 - Faculty prefill keeps the platform's passwordless sign-in rather than adding a password, which the original note asked for. Adding password auth would mean a second credential store, a reset flow, and its own rate limiting, all to replace a six-digit code that already arrives at the same verified address. The claim flow is otherwise exactly as described: sign in, confirm, state your needs, done.
 - The faculty importer reads a CSV. Scraping McMaster Experts and LinkedIn is not built; the expectation is that the list arrives as an export.
+- Western grades are read through McMaster's 12 point bands, so an 80 to 84 percent average, an A at Western, counts as partly met on a GPA weight with no minimum. Setting an explicit minimum avoids that. Calibrating the weighting per university is the next step if Western researchers lean on it.
+- `scripts/e2e.mjs` predates the defined-project question and the discipline-based research area picker on the posting form, so it stops at the posting step. `scripts/e2e-universities.mjs` covers posting through the current form.
 - The weekly digest rides on the health check rather than a real scheduler. That is correct here and needs no setup, but it does mean a deployment that receives no traffic at all for a week sends nothing that week. Point the optional GitHub workflow at it if that ever matters.
 - The duration backfill in migration 0008 reads the old free-text duration field. Anything it cannot read confidently is left unset rather than guessed at, so some existing listings will ask their owner for a duration the next time they are edited.
 - No formal third-party accessibility audit has been carried out, and no compliance certification is claimed.

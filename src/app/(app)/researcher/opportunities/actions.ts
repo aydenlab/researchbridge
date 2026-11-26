@@ -42,7 +42,8 @@ import { isEnabled } from "@/lib/flags";
 
 import { queueOpportunityRegrade } from "@/lib/evidence/queue";
 import { activeFutureOpportunity } from "@/lib/queries/researcher";
-import { ensureResearchField, ensureSkill } from "@/lib/queries/taxonomy";
+import { ensureResearchField, ensureSkill, loadInstitution } from "@/lib/queries/taxonomy";
+import { institutionGradeScale, minimumGradeConfig } from "@/lib/gpa";
 import {
   DEFAULT_PAPER_PROMPT,
   futureOpportunitySchema,
@@ -575,6 +576,10 @@ export async function saveCriteriaStepAction(_prev: ActionResult | null, formDat
 
   try {
     const { opportunity } = await requireManagedOpportunity(opportunityId);
+    // A minimum grade is typed on the posting university's own scale.
+    const gradeScale = institutionGradeScale(
+      opportunity.institutionId ? await loadInstitution(opportunity.institutionId) : null,
+    );
 
     const types = formData.getAll("criterionType").map(String);
     const labels = formData.getAll("criterionLabel").map(String);
@@ -615,7 +620,7 @@ export async function saveCriteriaStepAction(_prev: ActionResult | null, formDat
         config = { keywords: raw.split(",").map((value) => value.trim()).filter(Boolean) };
       } else if (type === "academic_metric") {
         const value = Number.parseFloat(raw);
-        config = Number.isFinite(value) ? { minValue: value, metricType: "institution_scale", scaleMax: 12 } : {};
+        config = Number.isFinite(value) ? minimumGradeConfig(gradeScale, value) : {};
       }
 
       rows.push({

@@ -59,10 +59,17 @@ export function matchOpportunity(student: StudentMatchInput, item: OpportunityLi
 
 export async function recommendOpportunities(
   bundle: StudentProfileBundle,
-  options: { limit?: number; excludeIds?: Set<string>; kind?: "research_position" | "review_project" } = {},
+  options: {
+    limit?: number;
+    excludeIds?: Set<string>;
+    kind?: "research_position" | "review_project";
+    /** The student's university portal. See portalScope. */
+    institutionId?: string | null;
+  } = {},
 ): Promise<Recommendation[]> {
   const limit = options.limit ?? 4;
   const { items } = await searchOpportunities({
+    institutionId: options.institutionId,
     openOnly: true,
     perPage: 100,
     sort: "recent",

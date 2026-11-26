@@ -15,6 +15,7 @@ export type SessionUser = {
   accountStatus: "pending" | "active" | "suspended" | "disabled";
   institutionId: string | null;
   institutionName: string | null;
+  institutionShortName: string | null;
   institutionSlug: string | null;
   emailVerifiedAt: Date | null;
   onboardingCompletedAt: Date | null;
@@ -68,6 +69,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       accountStatus: users.accountStatus,
       institutionId: users.institutionId,
       institutionName: institutions.name,
+      institutionShortName: institutions.shortName,
       institutionSlug: institutions.slug,
       emailVerifiedAt: users.emailVerifiedAt,
       onboardingCompletedAt: users.onboardingCompletedAt,
@@ -105,6 +107,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     accountStatus: row.accountStatus,
     institutionId: row.institutionId,
     institutionName: row.institutionName,
+    institutionShortName: row.institutionShortName,
     institutionSlug: row.institutionSlug,
     emailVerifiedAt: row.emailVerifiedAt,
     onboardingCompletedAt: row.onboardingCompletedAt,

@@ -9,6 +9,7 @@ import {
   researcherProfiles,
   storedFiles,
   studentProfiles,
+  users,
 } from "@/db";
 import { getSessionUser } from "@/lib/auth/session";
 import { log } from "@/lib/log";
@@ -17,7 +18,12 @@ import { lazyWebStream, parseByteRange } from "@/lib/storage/range";
 
 export const dynamic = "force-dynamic";
 
-async function isAuthorized(fileId: string, userId: string, role: string | null): Promise<boolean> {
+async function isAuthorized(
+  fileId: string,
+  userId: string,
+  role: string | null,
+  institutionId: string | null,
+): Promise<boolean> {
   if (role === "admin") return true;
 
   const owned = await db
@@ -39,15 +45,19 @@ async function isAuthorized(fileId: string, userId: string, role: string | null)
 
   // A reference letter attached to a referral is meant to be read by whoever is
   // assessing that person, plus the person it is about. It is deliberately not
-  // open to other students: it is somebody's private assessment of a peer.
+  // open to other students: it is somebody's private assessment of a peer. Nor
+  // is it open to researchers at another university, who cannot see the person.
   const referralLetter = await db
-    .select({ subjectId: profileReferrals.subjectId })
+    .select({ subjectId: profileReferrals.subjectId, subjectInstitutionId: users.institutionId })
     .from(profileReferrals)
+    .innerJoin(users, eq(users.id, profileReferrals.subjectId))
     .where(eq(profileReferrals.letterFileId, fileId))
     .limit(1);
   if (referralLetter.length > 0) {
     if (referralLetter[0].subjectId === userId) return true;
-    if (role === "researcher") return true;
+    if (role === "researcher" && institutionId !== null && referralLetter[0].subjectInstitutionId === institutionId) {
+      return true;
+    }
   }
 
   if (role !== "researcher") return false;
@@ -89,7 +99,7 @@ export async function GET(request: Request, context: { params: Promise<{ fileId:
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Sign in to open this file." }, { status: 401 });
 
-  if (!(await isAuthorized(fileId, user.id, user.role))) {
+  if (!(await isAuthorized(fileId, user.id, user.role, user.institutionId))) {
     log.warn("authorization_denied", { action: "download_file", userId: user.id, fileId });
     return NextResponse.json({ error: "You do not have access to this file." }, { status: 403 });
   }

@@ -4,7 +4,15 @@ import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { MultiSelectGrid } from "@/components/app/inputs";
 import { ResearchAreaPicker, type PickerField } from "@/components/app/research-area-picker";
-import { CriterionRows, OpportunitySkillRows, QuestionRows, type CriterionDraft, type QuestionDraft, type SkillDraft } from "@/components/app/builder-inputs";
+import {
+  CriterionRows,
+  OpportunitySkillRows,
+  QuestionRows,
+  type CriterionDraft,
+  type GradeScaleHint,
+  type QuestionDraft,
+  type SkillDraft,
+} from "@/components/app/builder-inputs";
 import { StepActions } from "@/components/app/onboarding-shell";
 import { VideoRequestFields, type VideoRequestDraft } from "@/components/app/video-request-fields";
 import { Field, FormError, FormNote, Input, RadioRow, Select, Textarea } from "@/components/ui/field";
@@ -287,11 +295,13 @@ export function CriteriaStep({
   criteria,
   skills,
   skillSuggestions,
+  gradeScale,
 }: {
   id: string;
   criteria: CriterionDraft[];
   skills: SkillDraft[];
   skillSuggestions: string[];
+  gradeScale?: GradeScaleHint;
 }) {
   const [state, action] = useActionState<ActionResult | null, FormData>(saveCriteriaStepAction, null);
 
@@ -310,7 +320,7 @@ export function CriteriaStep({
         <h3 className="mb-3 font-display text-[19px] text-ink" style={{ letterSpacing: "-0.4px" }}>
           Criteria
         </h3>
-        <CriterionRows initial={criteria} />
+        <CriterionRows initial={criteria} gradeScale={gradeScale} />
       </div>
 
       <div className="border-t border-line pt-6">

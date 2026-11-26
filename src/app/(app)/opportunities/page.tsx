@@ -6,6 +6,7 @@ import { OpportunityCard } from "@/components/app/opportunity-card";
 import { OpportunityFilters, type FilterGroup } from "@/components/app/opportunity-filters";
 import { ButtonLink } from "@/components/ui/button";
 import { currentUser } from "@/lib/auth/permissions";
+import { listPortalInstitutions, portalScope } from "@/lib/institutions";
 import {
   COMPENSATION_LABELS,
   COMPENSATION_ORDER,
@@ -36,8 +37,14 @@ export default async function OpportunitiesPage({
 }) {
   const params = await searchParams;
   const user = await currentUser();
+  // Signed-in students and researchers see their own university's portal.
+  // Admins and signed-out visitors see every university, and can narrow it.
+  const scope = portalScope(user);
+  const browsingAll = scope === undefined;
 
   const filters: Filters = {
+    institutionId: scope,
+    universities: browsingAll ? toArray(params.university) : undefined,
     q: typeof params.q === "string" ? params.q.trim() : undefined,
     fields: toArray(params.field),
     durations: toArray(params.duration),
@@ -53,10 +60,11 @@ export default async function OpportunitiesPage({
     page: params.page ? Number(params.page) : 1,
   };
 
-  const [results, fields, allSkills] = await Promise.all([
+  const [results, fields, allSkills, portals] = await Promise.all([
     searchOpportunities(filters),
     listResearchFields(),
     listSkills(),
+    browsingAll ? listPortalInstitutions() : Promise.resolve([]),
   ]);
 
   let savedIds = new Set<string>();
@@ -79,6 +87,15 @@ export default async function OpportunitiesPage({
   }
 
   const groups: FilterGroup[] = [
+    ...(portals.length > 1
+      ? [
+          {
+            key: "university",
+            label: "University",
+            options: portals.map((portal) => ({ value: portal.slug, label: portal.name })),
+          },
+        ]
+      : []),
     {
       key: "field",
       label: "Research field",
@@ -123,6 +140,7 @@ export default async function OpportunitiesPage({
   ];
 
   const activeCount =
+    (filters.universities?.length ?? 0) +
     (filters.fields?.length ?? 0) +
     (filters.durations?.length ?? 0) +
     (filters.compensation?.length ?? 0) +
@@ -147,7 +165,9 @@ export default async function OpportunitiesPage({
     <div className="mx-auto max-w-[1360px] px-4 py-8 sm:px-6 sm:py-10">
       <div className="mb-7">
         <h1 className="font-display text-[30px] text-ink sm:text-[34px]" style={{ letterSpacing: "-0.6px" }}>
-          Open research positions
+          {!browsingAll && user?.institutionName
+            ? `Open research positions at ${user.institutionName}`
+            : "Open research positions"}
         </h1>
         <p className="mt-2 max-w-2xl text-[15px] leading-7 text-muted">
           Every position here was opened by a researcher who is recruiting now. Requirements, time commitment, and
@@ -190,7 +210,7 @@ export default async function OpportunitiesPage({
               <p className="mx-auto mt-2 max-w-md text-[14px] leading-6 text-muted">
                 {activeCount > 0 || filters.q
                   ? "Try removing one or two filters. Broadening the research field or the compensation type usually surfaces the most."
-                  : "New positions appear here as researchers publish them. The Example University pilot opens in September 2026."}
+                  : "New positions appear here as researchers publish them."}
               </p>
               {activeCount > 0 || filters.q ? (
                 <div className="mt-6">
@@ -208,6 +228,7 @@ export default async function OpportunitiesPage({
                   item={item}
                   saved={savedIds.has(item.id)}
                   applied={appliedIds.has(item.id)}
+                  showInstitution={browsingAll && portals.length > 1}
                   className="last:border-b-0"
                 />
               ))}

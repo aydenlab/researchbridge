@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { ButtonLink } from "@/components/ui/button";
 import { ContentSection, PageHero, Prose } from "@/components/marketing/page-hero";
 import { Reveal } from "@/components/marketing/reveal";
+import { joinNames, listPortalInstitutions } from "@/lib/institutions";
+
+// Lists the universities open on the platform, read live from the database.
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "About",
@@ -29,7 +33,9 @@ const PRINCIPLES = [
   },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const universities = await listPortalInstitutions();
+
   return (
     <>
       <PageHero
@@ -74,23 +80,38 @@ export default function AboutPage() {
         </div>
       </ContentSection>
 
-      <ContentSection eyebrow="The pilot" title="Starting with one university, then expanding.">
+      <ContentSection
+        eyebrow="The pilot"
+        title={
+          universities.length > 1
+            ? "One portal for each university, with more to come."
+            : "Starting with one university, then expanding."
+        }
+      >
         <Reveal>
           <Prose>
+            {universities.length > 0 ? (
+              <p>
+                ResearchBridge is open at {joinNames(universities.map((university) => university.name))}, starting in
+                health and life sciences. Each university has its own portal: students see and apply to positions at
+                their own university, and researchers review applicants from theirs. Undergraduate and graduate students
+                can both take part, and students use ResearchBridge for free.
+              </p>
+            ) : (
+              <p>
+                The first pilot will run in health and life sciences, with a small number of researchers and students
+                at a single university. Undergraduate and graduate students can both take part, and students use
+                ResearchBridge for free.
+              </p>
+            )}
             <p>
-              The first pilot will run in health and life sciences, with a small number of researchers and students at
-              a single university. Undergraduate and graduate students can both take part, and students use
-              ResearchBridge for free.
+              ResearchBridge is an independent product. A university named here means its students and researchers can
+              sign up with their university email. It is not a partnership with, or an endorsement by, that university,
+              and nothing on this site should be read as one.
             </p>
             <p>
-              ResearchBridge is an independent product. Partner institutions and research groups are not yet
-              confirmed, so none are named here. Nothing on this site should be read as an endorsement by any
-              university.
-            </p>
-            <p>
-              The architecture already models institutions, email domains, faculties, departments, and grading scales
-              as data, so expansion to further faculties and other universities does not require rebuilding the
-              product.
+              Institutions, email domains, faculties, departments, and grading scales are data rather than code, so
+              opening another university does not require rebuilding the product.
             </p>
           </Prose>
         </Reveal>

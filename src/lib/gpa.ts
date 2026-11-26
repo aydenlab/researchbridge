@@ -35,6 +35,35 @@ export function scaleById(id: string): GradeScale | null {
   return GRADE_SCALES.find((scale) => scale.id === id) ?? null;
 }
 
+/**
+ * The scale a university reports grades on, read from its configuration rather
+ * than assumed. McMaster reports on 12 points and Western in percentages. A
+ * university with nothing configured reads as 12 point, which is what every
+ * posting used before there was more than one.
+ */
+export function institutionGradeScale(
+  institution: { gpaScaleName: string | null; gpaScaleMax: string | number | null } | null,
+): GradeScale {
+  const name = institution?.gpaScaleName?.trim().toLowerCase();
+  if (name) {
+    const byName = GRADE_SCALES.find(
+      (scale) => scale.id === name || scale.label.toLowerCase() === name || scale.institutionScaleName?.toLowerCase() === name,
+    );
+    if (byName) return byName;
+  }
+  const max = institution?.gpaScaleMax === null || institution?.gpaScaleMax === undefined ? NaN : Number(institution.gpaScaleMax);
+  return GRADE_SCALES.find((scale) => scale.max === max) ?? GRADE_SCALES[0];
+}
+
+/** A minimum grade a researcher typed, stored on their university's scale. */
+export function minimumGradeConfig(scale: GradeScale, value: number) {
+  return {
+    minValue: value,
+    metricType: scale.metricType,
+    scaleMax: scale.metricType === "percentage" ? null : scale.max,
+  };
+}
+
 export function scaleForMetric(metric: AcademicMetric): GradeScale | null {
   if (metric.institutionScaleName) {
     const byName = GRADE_SCALES.find((scale) => scale.institutionScaleName === metric.institutionScaleName);
