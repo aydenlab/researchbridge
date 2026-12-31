@@ -1,5 +1,6 @@
 import { log } from "@/lib/log";
 import { loadGmailConnection, sendThroughGmail } from "./gmail";
+import { emailHtml } from "./html";
 import { resolveProvider } from "./providers";
 import type { EmailMessage, EmailResult } from "./types";
 
@@ -8,7 +9,8 @@ import type { EmailMessage, EmailResult } from "./types";
  * on email arriving, so a message Gmail does not take goes to the configured
  * provider instead. The console provider only prints, so it is no backup.
  */
-export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
+export async function sendEmail(input: EmailMessage): Promise<EmailResult> {
+  const message = { ...input, html: input.html ?? emailHtml(input.text) };
   const connection = await loadGmailConnection();
   const provider = resolveProvider();
 
