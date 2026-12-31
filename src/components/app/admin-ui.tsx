@@ -97,21 +97,34 @@ export function DataTable({
   );
 }
 
+function withParams(base: string, params: Record<string, string | undefined>): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) if (value) query.set(key, value);
+  const text = query.toString();
+  return text ? `${base}?${text}` : base;
+}
+
 export function FilterTabs({
   base,
   current,
   tabs,
+  param = "filter",
+  keep = {},
 }: {
   base: string;
   current: string;
   tabs: { value: string; label: string; count?: number }[];
+  /** The query parameter these tabs set. */
+  param?: string;
+  /** Other query parameters to carry across, such as a university already chosen. */
+  keep?: Record<string, string | undefined>;
 }) {
   return (
     <div className="flex flex-wrap gap-2">
       {tabs.map((tab) => (
         <Link
           key={tab.value || "all"}
-          href={tab.value ? `${base}?filter=${tab.value}` : base}
+          href={withParams(base, { ...keep, [param]: tab.value || undefined })}
           aria-current={current === tab.value ? "page" : undefined}
           className={
             current === tab.value
@@ -124,5 +137,36 @@ export function FilterTabs({
         </Link>
       ))}
     </div>
+  );
+}
+
+/**
+ * Narrows an admin list to one university's portal. Admins work across every
+ * university, so the lists default to all of them.
+ */
+export function UniversityTabs({
+  base,
+  current,
+  universities,
+  keep = {},
+}: {
+  base: string;
+  current: string;
+  universities: { slug: string; name: string }[];
+  keep?: Record<string, string | undefined>;
+}) {
+  if (universities.length < 2) return null;
+  return (
+    <FilterTabs
+      base={base}
+      current={current}
+      param="university"
+      keep={keep}
+      tabs={[
+        { value: "", label: "All universities" },
+        ...universities.map((university) => ({ value: university.slug, label: university.name })),
+        { value: "none", label: "No university" },
+      ]}
+    />
   );
 }

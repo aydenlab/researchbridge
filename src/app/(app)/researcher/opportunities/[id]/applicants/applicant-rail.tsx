@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Search, Video, X } from "lucide-react";
 import { StatusPill } from "@/components/app/status-pill";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/components/ui/cn";
@@ -45,10 +45,23 @@ function FitChip({ fit }: { fit: RailFit }) {
   );
 }
 
+function VideoChip() {
+  return (
+    <span
+      title="Sent a video response"
+      className="inline-flex items-center gap-1 rounded-full border border-[#c9ddd0] bg-moss px-2 py-0.5 text-[10.5px] font-medium text-forest"
+    >
+      <Video className="size-3" aria-hidden="true" />
+      Video
+    </span>
+  );
+}
+
 const FILTERS = [
   { value: "all", label: "All applicants" },
   { value: "unreviewed", label: "Not yet opened" },
   { value: "shortlisted", label: "Shortlisted and beyond" },
+  { value: "accepted", label: "Accepted" },
   { value: "declined", label: "Not moving forward" },
 ];
 
@@ -91,6 +104,7 @@ export function ApplicantRail({
       if (filter === "shortlisted" && !["shortlisted", "researcher_contacted", "interview", "accepted"].includes(applicant.status)) {
         return false;
       }
+      if (filter === "accepted" && applicant.status !== "accepted") return false;
       if (filter === "declined" && !["declined", "withdrawn", "position_filled"].includes(applicant.status)) return false;
       if (courseTypes.length > 0 && !courseTypes.some((value) => applicant.courseTypes.includes(value))) return false;
       if (programs.length > 0 && !(applicant.programCategory && programs.includes(applicant.programCategory))) return false;
@@ -271,6 +285,7 @@ export function ApplicantRail({
 
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <StatusPill status={applicant.status as ApplicationStatus} />
+                      {applicant.hasVideo ? <VideoChip /> : null}
                       {applicant.noteCount > 0 ? (
                         <span className="text-[11.5px] text-subtle">
                           {applicant.noteCount} {applicant.noteCount === 1 ? "note" : "notes"}

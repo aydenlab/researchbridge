@@ -64,7 +64,9 @@ export const logisticsStepSchema = z
     duration: optionalText(160),
     hoursPerWeekMin: optionalHours,
     hoursPerWeekMax: optionalHours,
-    deadline: requiredText("Application deadline", 20),
+    // Required for every ordinary position. Only a Future Research Opportunity
+    // may leave it blank, which the action checks against the stored listing.
+    deadline: optionalText(20),
     locationMode: z.enum(["in_person", "hybrid", "remote"], { message: "Choose a location mode." }),
     location: optionalText(160),
     compensationType: z.enum(
@@ -117,6 +119,33 @@ export const reviewPostingSchema = z.object({
 });
 
 /**
+ * A researcher's request for a video response. Shared by the one-page posting
+ * form and the edit wizard. "Required" arrives as a "true"/"false" radio rather
+ * than a checkbox, so it is read literally: coercing the string "false" to a
+ * boolean would make every video mandatory.
+ */
+const videoRequestFields = {
+  videoResponseEnabled: z.coerce.boolean().default(false),
+  videoPrompt: optionalText(600),
+  videoRequired: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
+  videoMaxSeconds: z.coerce
+    .number()
+    .int()
+    .min(15, "Choose a length of at least 15 seconds.")
+    .max(300, "Keep it to five minutes or less.")
+    .default(60),
+};
+
+const VIDEO_PROMPT_REQUIRED = "Tell applicants what the video should cover.";
+
+function videoPromptGiven(value: { videoResponseEnabled: boolean; videoPrompt: string | null }) {
+  return !value.videoResponseEnabled || Boolean(value.videoPrompt);
+}
+
+/**
  * The one-page posting form, and the only way a listing is created. It asks
  * only for what a listing cannot be published without, so a supervisor who
  * already knows what they want is not walked through nine screens to say it.
@@ -140,7 +169,9 @@ export const simpleOpportunitySchema = z
     academicCreditAvailable: z.coerce.boolean().default(false),
     beginnerFriendly: z.coerce.boolean().default(false),
     priorResearchRequired: z.coerce.boolean().default(false),
+    ...videoRequestFields,
   })
+  .refine(videoPromptGiven, { message: VIDEO_PROMPT_REQUIRED, path: ["videoPrompt"] })
   .refine((value) => value.researchFieldId === OTHER_CHOICE || uuidValue.safeParse(value.researchFieldId).success, {
     message: "Choose a research field.",
     path: ["researchFieldId"],
@@ -152,6 +183,32 @@ export const simpleOpportunitySchema = z
   .refine((value) => value.preferredDurations.length > 0 || Boolean(value.otherDuration), {
     message: DURATION_REQUIRED,
     path: ["preferredDurations"],
+  });
+
+/**
+ * The Future Research Opportunity form. Almost everything is written from the
+ * researcher's profile, so this only confirms what cannot be guessed: which
+ * research areas students should be matched on, the department to show, and
+ * an optional note.
+ */
+export const futureOpportunitySchema = z
+  .object({
+    department: requiredText("Department", 160),
+    researchFieldIds: arrayField(z.string().uuid(), {
+      max: 8,
+      maxMessage: "Choose up to 8 research areas. Students are matched on these, so the closest few work best.",
+    }),
+    researchAreaOtherSelected: z.string().optional(),
+    researchAreaOther: optionalText(120),
+    note: optionalText(1500),
+  })
+  .refine((value) => !value.researchAreaOtherSelected || Boolean(value.researchAreaOther), {
+    message: "Please specify your research area.",
+    path: ["researchAreaOther"],
+  })
+  .refine((value) => value.researchFieldIds.length > 0 || Boolean(value.researchAreaOtherSelected), {
+    message: "Choose at least one research area so students in it can be matched to you.",
+    path: ["researchFieldIds"],
   });
 
 export const criterionInputSchema = z.object({
@@ -205,11 +262,11 @@ export const paperStepSchema = z.object({
   includePaperQuestion: z.coerce.boolean().default(false),
 });
 
-export const videoStepSchema = z.object({
-  videoResponseEnabled: z.coerce.boolean().default(false),
-  videoPrompt: optionalText(600),
-  videoMaxSeconds: z.coerce.number().int().min(15).max(180).default(60),
-});
+export const videoStepSchema = z
+  .object(videoRequestFields)
+  .refine(videoPromptGiven, { message: VIDEO_PROMPT_REQUIRED, path: ["videoPrompt"] });
+
+export type VideoRequestInput = z.infer<typeof videoStepSchema>;
 
 export const DEFAULT_PAPER_PROMPT =
   "After reviewing the research provided, describe one aspect you found particularly interesting and one direction you would be interested in exploring further.";

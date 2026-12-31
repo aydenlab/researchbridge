@@ -14,10 +14,31 @@ const CONFIG_HINTS: Record<string, { label: string; placeholder: string; hint: s
   prior_research: { label: "Minimum experiences", placeholder: "1", hint: "Leave at 1 unless you need more than one prior role." },
   research_interest: { label: "Research fields", placeholder: "Epidemiology, Cardiology", hint: "Separate with commas." },
   technique: { label: "Keywords", placeholder: "MRI, preprocessing, EEG", hint: "Used to find related descriptions in written answers." },
-  academic_metric: { label: "Minimum value", placeholder: "9", hint: "On the institution scale configured for your university. Students on other scales are marked as not enough information." },
+  academic_metric: { label: "Minimum value", placeholder: "9", hint: "On the 12 point scale. Students who shared a 4.0 scale or a percentage are compared by letter-grade equivalent, and a grade just under the minimum counts as partly met." },
   written_response: { label: "Not applicable", placeholder: "", hint: "Assessed from written answers rather than a stored field." },
   custom: { label: "Not applicable", placeholder: "", hint: "Assessed from written answers rather than a stored field." },
 };
+
+/** The posting university's grading scale, so a minimum is asked for on it. */
+export type GradeScaleHint = { id: string; label: string; max: number };
+
+function configHint(type: string, scale: GradeScaleHint | undefined) {
+  if (type !== "academic_metric" || !scale || scale.id === "institution_12") {
+    return CONFIG_HINTS[type] ?? CONFIG_HINTS.custom;
+  }
+  if (scale.id === "percentage") {
+    return {
+      label: "Minimum average (percent)",
+      placeholder: "80",
+      hint: "As a percentage. Students who shared a grade on another scale are compared by letter-grade equivalent, and a grade just under the minimum counts as partly met.",
+    };
+  }
+  return {
+    label: "Minimum value",
+    placeholder: String(Math.round(scale.max * 0.8 * 10) / 10),
+    hint: `On the ${scale.label}. Students who shared a grade on another scale are compared by letter-grade equivalent, and a grade just under the minimum counts as partly met.`,
+  };
+}
 
 export type CriterionDraft = {
   type: string;
@@ -35,10 +56,20 @@ const EMPTY_CRITERION: CriterionDraft = {
   configValue: "",
 };
 
-function CriterionRow({ index, draft, onRemove }: { index: number; draft: CriterionDraft; onRemove: () => void }) {
+function CriterionRow({
+  index,
+  draft,
+  gradeScale,
+  onRemove,
+}: {
+  index: number;
+  draft: CriterionDraft;
+  gradeScale?: GradeScaleHint;
+  onRemove: () => void;
+}) {
   const [type, setType] = useState(draft.type);
   const [importance, setImportance] = useState(draft.importance);
-  const hint = CONFIG_HINTS[type] ?? CONFIG_HINTS.custom;
+  const hint = configHint(type, gradeScale);
   const showConfig = !["written_response", "custom"].includes(type);
 
   return (
@@ -139,7 +170,7 @@ function CriterionRow({ index, draft, onRemove }: { index: number; draft: Criter
   );
 }
 
-export function CriterionRows({ initial }: { initial: CriterionDraft[] }) {
+export function CriterionRows({ initial, gradeScale }: { initial: CriterionDraft[]; gradeScale?: GradeScaleHint }) {
   const [rows, setRows] = useState<CriterionDraft[]>(initial.length > 0 ? initial : [{ ...EMPTY_CRITERION }]);
 
   return (
@@ -149,6 +180,7 @@ export function CriterionRows({ initial }: { initial: CriterionDraft[] }) {
           key={index}
           index={index}
           draft={row}
+          gradeScale={gradeScale}
           onRemove={() => setRows(rows.filter((_, position) => position !== index))}
         />
       ))}

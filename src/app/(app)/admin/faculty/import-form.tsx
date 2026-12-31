@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Field, FormError, FormNote, Input, Textarea } from "@/components/ui/field";
 import type { ActionResult } from "@/lib/errors";
 import { applyFacultyImportAction, previewFacultyImportAction, type ImportPreview } from "./actions";
+import { UniversityField, type UniversityOption } from "./university-field";
 
 function Submit({ label, pendingLabel, variant }: { label: string; pendingLabel: string; variant?: "outline" }) {
   const { pending } = useFormStatus();
@@ -17,7 +18,7 @@ function Submit({ label, pendingLabel, variant }: { label: string; pendingLabel:
   );
 }
 
-export function FacultyImportForm() {
+export function FacultyImportForm({ universities }: { universities: UniversityOption[] }) {
   const [preview, previewAction] = useActionState<ActionResult<ImportPreview> | null, FormData>(
     previewFacultyImportAction,
     null,
@@ -53,6 +54,8 @@ export function FacultyImportForm() {
             placeholder="mcmaster_experts"
           />
         </Field>
+
+        <UniversityField id="import-institutionId" universities={universities} />
 
         <Field label="Paste the list" htmlFor="csv" hint="CSV, with a header row.">
           <Textarea
@@ -149,6 +152,7 @@ export function FacultyImportForm() {
             <form action={applyAction} className="mt-5 flex flex-wrap items-center gap-3">
               <input type="hidden" name="csv" value={data.csv} />
               <input type="hidden" name="source" value={data.source} />
+              <input type="hidden" name="institutionId" value={data.institutionId ?? ""} />
               <Submit label={`Import ${ready.length}`} pendingLabel="Importing" />
               <p className="text-[12.5px] text-muted">
                 Nobody is emailed. Accounts stay pending until each person signs in and confirms their own details.

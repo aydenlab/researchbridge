@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AdminPanel, DataTable, FilterTabs } from "@/components/app/admin-ui";
+import { AdminPanel, DataTable, FilterTabs, UniversityTabs } from "@/components/app/admin-ui";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { canReadAllApplications, requireAdmin } from "@/lib/auth/permissions";
 import { formatShortDate } from "@/lib/format";
-import { COMPENSATION_LABELS, OPPORTUNITY_STATUS_LABELS, labelOr } from "@/lib/labels";
+import { OPPORTUNITY_STATUS_LABELS, labelOr } from "@/lib/labels";
 import { adminOpportunities } from "@/lib/queries/admin";
+import { listPortalInstitutions } from "@/lib/institutions";
 import { ModerationControls } from "./moderation-controls";
+import { arrangementLabel } from "@/lib/future-opportunity";
 
 export const metadata: Metadata = {
   title: "Opportunities",
@@ -27,12 +29,16 @@ const TONE = {
 export default async function AdminOpportunitiesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ filter?: string }>;
+  searchParams: Promise<{ filter?: string; university?: string }>;
 }) {
   const user = await requireAdmin();
   const canRead = canReadAllApplications(user);
-  const { filter } = await searchParams;
-  const [rows, all] = await Promise.all([adminOpportunities(filter), adminOpportunities()]);
+  const { filter, university } = await searchParams;
+  const [rows, all, portals] = await Promise.all([
+    adminOpportunities(filter, university),
+    adminOpportunities(undefined, university),
+    listPortalInstitutions(),
+  ]);
 
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-8 sm:px-6 sm:py-10">
@@ -47,10 +53,12 @@ export default async function AdminOpportunitiesPage({
         }
       />
 
-      <div className="mb-4">
+      <div className="mb-4 flex flex-col gap-3">
+        <UniversityTabs base="/admin/opportunities" current={university ?? ""} universities={portals} keep={{ filter }} />
         <FilterTabs
           base="/admin/opportunities"
           current={filter ?? ""}
+          keep={{ university }}
           tabs={[
             { value: "", label: "All", count: all.length },
             { value: "pending_review", label: "Awaiting review", count: all.filter((row) => row.status === "pending_review").length },
@@ -77,7 +85,7 @@ export default async function AdminOpportunitiesPage({
                 {row.title}
               </Link>
               <p className="mt-0.5 text-[12px] text-subtle">{row.department ?? "Department not set"}</p>
-              <p className="mt-0.5 text-[12px] text-muted">{labelOr(COMPENSATION_LABELS, row.compensationType)}</p>
+              <p className="mt-0.5 text-[12px] text-muted">{arrangementLabel(row)}</p>
             </div>,
             <div key={`${row.id}-researcher`}>
               <p className="text-[13px] text-ink">

@@ -30,7 +30,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Will I have to record a video?",
     answer: [
-      "Only if a researcher enables a video response for that particular position. It is not a general ResearchBridge requirement, and you are told before you begin the application.",
+      "Only if a researcher asks for one on that particular position. It is not a general ResearchBridge requirement, and the listing shows what the researcher wants you to cover before you start. You can upload a video file or paste a Loom or unlisted YouTube link. Only the researcher reviewing your application and ResearchBridge administrators can watch a file you upload, and nothing about your appearance or voice is analyzed.",
     ],
   },
   {

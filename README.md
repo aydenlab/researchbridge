@@ -4,7 +4,7 @@ ResearchBridge connects students with open research opportunities at their unive
 
 Students build one profile, browse positions that are actively recruiting, and apply to the projects that interest them. Researchers post a real opening, state the criteria that matter for that project, and review applications organised around those criteria.
 
-The first pilot runs at **Example University in September 2026**, starting with Health Sciences and Life Sciences.
+ResearchBridge runs a separate portal for each university on one deployment, starting with **McMaster University** (`@mcmaster.ca`) and **Western University** (`@uwo.ca`, plus `@kings.uwo.ca` and `@huron.uwo.ca` for its affiliated colleges), in Health Sciences and Life Sciences. A student or researcher belongs to exactly one university, decided by their email address, and only ever sees, applies to, messages, and reviews people and positions at that university. Adding another university is configuration, not code: see [Universities and portals](#universities-and-portals).
 
 ---
 
@@ -45,6 +45,11 @@ Open http://localhost:3000.
 | Researcher (awaiting approval) | `p.vasquez@example.edu` |
 | Student with applications | `adeyemij@example.edu` |
 | First-year student, no experience | `obrienk@example.edu` |
+| Western researcher (verified) | `whitfordl@uwo.ca` |
+| Western student | `jnguyen@uwo.ca` |
+| Western student at an affiliated college | `apatel@kings.uwo.ca` |
+
+The seed creates two portals, a fictional Example University standing in for the pilot and Western University, so local development always shows the separation. Migration `0018` adds McMaster on any database that does not already have an institution owning `mcmaster.ca`, but `db:seed` truncates institutions after migrating, so a seeded database has the two portals above.
 
 ---
 
@@ -79,7 +84,7 @@ Open http://localhost:3000.
 | `FILE_STORAGE_BUCKET` | No | Bucket name for object storage. |
 | `FILE_STORAGE_PUBLIC_URL` | No | Public base URL for object storage. |
 | `AI_ANALYSIS_ENABLED` | No | Initial value of the feature flag. |
-| `VIDEO_RESPONSES_ENABLED` | No | Initial value of the feature flag. Off by default. |
+| `VIDEO_RESPONSES_ENABLED` | No | Initial value of the feature flag that lets researchers ask applicants for a video, sent as a Loom or YouTube link or an uploaded file. On by default. |
 | `WAITLIST_ENABLED` | No | Initial value of the feature flag. |
 | `PUBLIC_SIGNUP_ENABLED` | No | Initial value of the feature flag. |
 | `RESEARCHER_SIGNUP_ENABLED` | No | Initial value of the feature flag. |
@@ -112,17 +117,23 @@ Integrity is enforced in the database as well as in application code: unique use
 ## Testing
 
 ```bash
-npm run test         # 352 tests
+npm run test         # 595 tests
 npm run typecheck
 npm run check        # typecheck, tests, and a production build
 ```
 
 Tests run against an in-memory PGlite instance created in `tests/setup.ts`, migrated with the real migration files. Nothing touches the development database.
 
+`scripts/e2e-universities.mjs` drives a real browser through both portals: the public university pages, signing in at each university, applying and posting inside a portal, being refused across portals, choosing a university from a hospital address, and the admin views. Run it against a dev server seeded with `db:seed`, with `EMAIL_PROVIDER=console` so it can read codes from the log:
+
+```bash
+RB_BASE=http://localhost:3000 RB_DEV_LOG=/path/to/dev.log node scripts/e2e-universities.mjs
+```
+
 Coverage:
 
 - **Unit** grading scale handling, deterministic criteria, weight normalisation, the posting form's sliders becoming criteria, permission and status transition rules, and HTML form parsing including the single-checkbox case.
-- **Integration** verification code lifecycle and rate limiting, posting a position from the one-page form, duplicate application prevention, snapshot immutability, criterion persistence, opportunity search and filtering, database constraints, researcher and student authorisation boundaries.
+- **Integration** separate university portals (listings, directories, messaging, follow suggestions, saving and applying across universities, choosing a university, faculty import into a university, and the migration's backfill of existing accounts), verification code lifecycle and rate limiting, posting a position from the one-page form, creating a Future Research Opportunity from a profile, rescoring rule-based criteria on submitted applications, duplicate application prevention, snapshot immutability, criterion persistence, opportunity search and filtering, database constraints, researcher and student authorisation boundaries.
 - **AI** structured output parsing, schema rejection, provider errors, rate limits, missing API key, invented criterion ids, prompt injection inside application text, and the paid-position restriction.
 
 ---
@@ -156,7 +167,7 @@ Notes:
 - SSL is chosen from the connection string. Railway private networking (`*.railway.internal`) does not accept SSL and is connected without it; public hosts use SSL. An explicit `sslmode` in the URL always wins.
 - `tsx` is a runtime dependency because the pre-deploy migration runs through it.
 - No production URL is hardcoded anywhere. Everything derives from `APP_URL`.
-- Local file storage is not durable on Railway. Connect object storage before students upload resumes in production.
+- Local file storage is only durable on Railway with a volume mounted at `/app/.storage`. Without one, every deploy deletes uploaded resumes and videos.
 - To load demo data into a fresh non-production environment, run `npm run db:seed` once from a Railway shell.
 
 ---
@@ -180,14 +191,36 @@ Two optional extras:
 
 ## First sign in on a new database
 
-A freshly migrated database has no institutions, and sign in requires an email domain that belongs to one. `ADMIN_EMAILS` breaks that circle.
+A freshly migrated database already has McMaster and Western, from migration `0018`. `ADMIN_EMAILS` gives you an administrator account to manage them.
 
 1. Set `ADMIN_EMAILS` to your own address before the first deploy.
-2. Go to `/signin` and enter that address. You are issued a code even though no institution matches it, and the account is created as an administrator. The promotion is written to the audit log.
-3. Open `/admin/institutions`, add the university, and list its email domains.
+2. Go to `/signin` and enter that address. The account is created as an administrator, outside every portal, and the promotion is written to the audit log.
+3. Open `/admin/institutions` to add further universities or adjust domains.
 4. Students and researchers with a matching address can now create accounts themselves at `/signin`.
 
 Removing an address from `ADMIN_EMAILS` does not demote an existing account. Change the role from `/admin/users`.
+
+---
+
+## Universities and portals
+
+Every student, researcher, and posting belongs to one university, stored as `institution_id`. Administrators belong to none and see all of them.
+
+**How an account gets its university.** At sign in the email domain is looked up in `institution_email_domains`. A recognised address is placed immediately and cannot pick another university. An address the platform does not recognise, which in practice is mostly hospital and institute email for clinical faculty, is sent to `/onboarding/university` before anything else and chooses once. Only an administrator can move an account afterwards, from `/admin/users`, and a researcher's postings move with them.
+
+**What a portal limits.** All of it lives behind `portalScope` and `inPortal` in `src/lib/institutions.ts` and `canViewPerson` in `src/lib/visibility.ts`:
+
+- Opportunity and review listings, the dashboard, saved positions, and recommendations list only the viewer's university.
+- The student and researcher directories, follow suggestions, profile pages, referrals, referral letters, and messaging only connect people at the same university. An administrator is reachable from every portal.
+- Saving, starting, and submitting an application are refused server side for another university's posting, whatever the page showed.
+- A posting page stays public, as before, and says which university it belongs to. A signed-in account from another university is told the position is in another portal instead of being offered an apply button.
+- Signed-out visitors browse every university at `/opportunities` and can narrow it with the University filter. `/universities` and `/universities/<slug>` describe each portal, and sign-up links carry `?university=<slug>` so the form asks for the right address.
+
+**Grading scales.** Each university's `gpa_scale_name` and `gpa_scale_max` decide the scale a researcher types a minimum grade on. McMaster stays on 12 points, exactly as before; Western is in percentages. Matching still compares every scale through the 12 point bands in `src/lib/gpa.ts`.
+
+**Adding a university.** Open `/admin/institutions`, add it with its email domains and grading scale, and it appears on the landing page, `/universities`, the sign-in form, and the admin filters. Faculty lists can be imported straight into it from `/admin/faculty`.
+
+**Migration `0018`.** It creates McMaster and Western where they do not exist, gives Western its faculty and department lists, and files existing accounts: first by email domain, then every student and researcher still without a university under McMaster, which was the only portal before this change. Accounts that never chose a role, and administrators, are left unassigned. Postings take their researcher's university. Every statement is idempotent.
 
 ---
 
@@ -196,10 +229,10 @@ Removing an address from `ADMIN_EMAILS` does not demote an existing account. Cha
 ```
 src/
   app/
-    (marketing)/        public site: landing, about, how it works, FAQ, legal, waitlist
+    (marketing)/        public site: landing, universities, about, how it works, FAQ, legal, waitlist
     (auth)/             email code sign in
     (app)/              authenticated product
-      onboarding/       role choice, 8-step student profile, researcher profile
+      onboarding/       university choice, role choice, 8-step student profile, researcher profile
       opportunities/    discovery, detail, save and apply entry points
       reviews/          open systematic, scoping, and general reviews
       directory/        two-way browse: students for researchers, researchers for students
@@ -286,7 +319,7 @@ Not implemented, and worth revisiting if volume grows: the Message Batches API h
 
 ## Important product rules
 
-**Matching is a set of independent weighted dimensions, not one number.** `src/lib/matching.ts` scores research interest, duration, paid or volunteer, skills, and availability separately, and reports a percentage over only the dimensions that actually applied. A student who has not filled in their durations is not penalised for it; the weight simply leaves the denominator. Duration is a first-class dimension because a student wanting one term and a supervisor running a multi-year program are a bad match even in the same field, and overlap on any one selected value counts as a match.
+**Matching is a set of independent weighted dimensions, not one number, and it reads evidence rather than claims.** `src/lib/matching.ts` scores research interest, research track record, duration, skills, paid or volunteer, and availability separately, and reports a percentage over only the dimensions that actually applied. Research track record and skills come from what the student's resume and research history document (`src/lib/evidence`), never from the skills list a student types, which is easy to pad and often incomplete. Each resume is read once per version: a plain-text reader always runs, and when the model is available it reads the resume more carefully, quoting the line behind every skill, research role, and publication. Prior research roles and publications are the second heaviest dimension; a beginner-friendly listing gives half credit to a student without them instead of none. Near misses earn part of a dimension rather than none: a research area in the same discipline, a length one step away, a few hours short of the minimum, or a different pay arrangement. Each still shows as a caveat. Researchers and students both see what was read, on the review screen and the student's profile.
 
 **Messaging is gated on a mutual follow, deliberately.** A researcher can write to any student. A student can write to a researcher only once that researcher has followed them back, or once the researcher has actually engaged with one of their applications. Without that gate a professor's inbox becomes the cold-email pile this platform exists to replace, and the follow costs the researcher one click when they do want to hear from somebody. Once a conversation exists in either direction it stays open. Two students need a mutual follow. The rules live in one function, `canMessage`, and are tested in `tests/integration/messaging.test.ts`.
 
@@ -308,11 +341,15 @@ Not implemented, and worth revisiting if volume grows: the Message Batches API h
 
 **A missing preferred criterion costs only its own weight.** Importance maps to high 3, medium 2, low 1. Required conditions carry no preference weight and are reported separately. Preferred criteria are normalised against the ones that could actually be evaluated, so a single missing item cannot swing the result beyond its own share. Criteria with no information are excluded from the denominator rather than counted as failures, unless the researcher explicitly opted into the stricter behaviour.
 
-**Grading scales are never assumed.** The 12 point, 4.0, 4.3, 9 point, and percentage scales are all first-class. Both the entered value and its scale are stored, the source value is never overwritten, and thresholds are only compared within the same scale. No language model is used to convert grades.
+**Grading scales are never assumed, and McMaster's 12 point scale is the reference.** The 12 point, 4.0, 4.3, 9 point, and percentage scales are all first-class. Both the entered value and its scale are stored, and the source value is never overwritten. For comparison, `src/lib/gpa.ts` reads every scale onto a 12 point equivalent through McMaster's published bands (A+ 12 for 90 to 100 percent, A 11 for 85 to 89, A- 10 for 80 to 84, B+ 9 for 77 to 79, and so on). A GPA weight with no minimum is graded steeply on that equivalent, because in health and life sciences an 11 or 12 is common and is what supervisors look for: 11 and above counts as met, 10 as partly met, and anything lower earns very little. A minimum on one scale is checked against students on any other, and a grade within half a point of it counts as partly met. No language model is used to convert grades.
+
+**A researcher without a project can still be matched.** Posting starts by asking whether there is a defined project. If not, `src/lib/future-opportunity.ts` writes a Future Research Opportunity from the researcher's profile: their research areas, biography, and what they look for in a student. It is an ordinary posting with `future_opportunity` set (matched, applied to, reviewed, and messaged the same way), with no deadline, and every place it appears says there is no fixed start date or guaranteed position. Duration does not count toward its match because no length has been decided.
 
 **Requirements are disclosed before applying.** Every criterion a researcher sets, and its importance, appears on the public listing.
 
-**Prior research is never a platform-wide requirement.** Nor is video, which is off by default and enabled per position.
+**Prior research is never a platform-wide requirement.** Nor is video, which is off by default and enabled per position. Where a researcher asks for one, they say whether it is required, and the student sends a Loom link, a YouTube link, or an uploaded file. All three play inside the review screen and none is analyzed or scored.
+
+**Acceptance is one explicit action, and it is kept.** A researcher accepts a student from any open stage, with a confirmation and an optional note. The student is notified on the platform and by email and sees it on their application. `applications.accepted_at` and `accepted_by` are set once and stay set if the student later turns it down or the researcher withdraws it, so `/admin/acceptances` and its CSV can answer who was ever accepted, while `status` says where each one stands now. A student can decline, and a researcher can withdraw an acceptance made by mistake.
 
 **Compensation is always visible** before a student begins an application.
 
@@ -328,13 +365,17 @@ Semantic HTML, keyboard reachable controls, visible focus outlines, labelled fie
 
 ## Known gaps
 
-- Video responses are modelled end to end but implemented as an externally hosted link rather than in-browser recording. The question type, storage, and flags are already in place.
+- Video responses are a Loom or YouTube link or an uploaded file, not recorded in the browser.
+- Uploaded videos live on the Railway volume alongside resumes, because object storage is still a stub. Uploads stop with a clear message while less than 1 GB would remain free (`VIDEO_DISK_RESERVE_BYTES`), which at the 200 MB limit makes a 5 GB volume good for about 19 videos. Grow the volume in Railway as that fills up. Videos are kept with their applications; only a draft's video is deleted when it is replaced or the draft is discarded. A deploy during an upload can leave a partial file behind with no database row; nothing sweeps those yet.
 - Object storage has an interface and per-purpose limits but only the local provider is implemented.
 - The SMTP email provider is a stub. `console` and `resend` work.
 - Waitlist to account invitations are stored and exportable, but the invite email is triggered manually rather than from an admin button.
+- `scripts/e2e-video-acceptance.mjs` walks video responses and acceptance through a real browser on both sides. It accepts students and sends the matching email, so it refuses to run against production.
 - The end to end suite in `scripts/run-e2e.sh` runs against `next dev` because the PGlite fallback cannot be shared across the production server's workers. Point `DATABASE_URL` at a real PostgreSQL instance to run it against `next start`.
 - Faculty prefill keeps the platform's passwordless sign-in rather than adding a password, which the original note asked for. Adding password auth would mean a second credential store, a reset flow, and its own rate limiting, all to replace a six-digit code that already arrives at the same verified address. The claim flow is otherwise exactly as described: sign in, confirm, state your needs, done.
 - The faculty importer reads a CSV. Scraping McMaster Experts and LinkedIn is not built; the expectation is that the list arrives as an export.
+- Western grades are read through McMaster's 12 point bands, so an 80 to 84 percent average, an A at Western, counts as partly met on a GPA weight with no minimum. Setting an explicit minimum avoids that. Calibrating the weighting per university is the next step if Western researchers lean on it.
+- `scripts/e2e.mjs` predates the defined-project question and the discipline-based research area picker on the posting form, so it stops at the posting step. `scripts/e2e-universities.mjs` covers posting through the current form.
 - The weekly digest rides on the health check rather than a real scheduler. That is correct here and needs no setup, but it does mean a deployment that receives no traffic at all for a week sends nothing that week. Point the optional GitHub workflow at it if that ever matters.
 - The duration backfill in migration 0008 reads the old free-text duration field. Anything it cannot read confidently is left unset rather than guessed at, so some existing listings will ask their owner for a duration the next time they are edited.
 - No formal third-party accessibility audit has been carried out, and no compliance certification is claimed.

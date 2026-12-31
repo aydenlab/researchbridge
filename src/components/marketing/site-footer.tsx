@@ -7,6 +7,7 @@ const COLUMNS = [
     title: "Product",
     links: [
       { href: "/opportunities", label: "Find Research" },
+      { href: "/universities", label: "Universities" },
       { href: "/for-researchers", label: "For Researchers" },
       { href: "/how-it-works", label: "How It Works" },
       { href: "/faq", label: "Common questions" },

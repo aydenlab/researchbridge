@@ -1,6 +1,7 @@
 import { and, desc, eq, exists, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import { applications, db, opportunities, studentCourseTypes, studentProfiles } from "@/db";
 import { APPLICATION_STATUSES, isActive } from "@/lib/application-status";
+import { applicationsWithVideo } from "@/lib/queries/applications";
 
 export async function researcherOpportunities(researcherId: string) {
   const rows = await db
@@ -22,6 +23,7 @@ export async function researcherOpportunities(researcherId: string) {
       updatedAt: opportunities.updatedAt,
       draftStep: opportunities.draftStep,
       viewCount: opportunities.viewCount,
+      futureOpportunity: opportunities.futureOpportunity,
     })
     .from(opportunities)
     .where(eq(opportunities.researcherId, researcherId))
@@ -106,6 +108,8 @@ export type AllApplicantRow = {
   locationPreference: string | null;
   /** What this student is applying as, falling back to what their profile says. */
   courseTypes: string[];
+  /** Whether a playable video came with the application, linked or uploaded. */
+  hasVideo: boolean;
 };
 
 /**
@@ -199,6 +203,8 @@ export async function listAllApplicants(researcherId: string, filters: AllApplic
         .where(inArray(studentCourseTypes.studentId, studentIds))
     : [];
 
+  const withVideo = new Set(await applicationsWithVideo(rows.map((row) => row.id)));
+
   const profileBy = new Map<string, string[]>();
   for (const row of profileCourseTypes) {
     profileBy.set(row.studentId, [...(profileBy.get(row.studentId) ?? []), row.courseType]);
@@ -218,6 +224,7 @@ export async function listAllApplicants(researcherId: string, filters: AllApplic
     weeklyHours: row.weeklyHours,
     locationPreference: row.locationPreference,
     courseTypes: row.appliedCourseType ? [row.appliedCourseType] : profileBy.get(row.studentId) ?? [],
+    hasVideo: withVideo.has(row.id),
   }));
 
   return { items, total, page, perPage, pageCount: Math.max(1, Math.ceil(total / perPage)) };
@@ -229,4 +236,23 @@ export async function applicantStatusCounts(researcherId: string, filters: AllAp
   const awaiting = await listAllApplicants(researcherId, { ...filters, filter: "awaiting", perPage: 1, page: 1 });
   const active = await listAllApplicants(researcherId, { ...filters, filter: "active", perPage: 1, page: 1 });
   return { all: all.total, awaiting: awaiting.total, active: active.total };
+}
+
+/**
+ * The researcher's live Future Research Opportunity, if they have one. A closed
+ * or archived one does not count, so they can start again after retiring it.
+ */
+export async function activeFutureOpportunity(researcherId: string) {
+  const [row] = await db
+    .select({ id: opportunities.id, slug: opportunities.slug, title: opportunities.title, status: opportunities.status })
+    .from(opportunities)
+    .where(
+      and(
+        eq(opportunities.researcherId, researcherId),
+        eq(opportunities.futureOpportunity, true),
+        inArray(opportunities.status, ["draft", "pending_review", "published"]),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
 }

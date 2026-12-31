@@ -1,4 +1,13 @@
-import { formatMetric, type AcademicMetric } from "@/lib/gpa";
+import {
+  academicStrength,
+  compareToMinimum,
+  FAIR_TWELVE_POINT,
+  formatMetric,
+  STRONG_TWELVE_POINT,
+  toTwelvePointEquivalent,
+  type AcademicMetric,
+  type AcademicMetricType,
+} from "@/lib/gpa";
 import type {
   AcademicMetricConfig,
   ApplicantEvidence,
@@ -13,6 +22,7 @@ import type {
   YearLevelConfig,
 } from "./types";
 import { weightOf, STATUS_FACTOR } from "./weights";
+import { describeTrackRecord, documentsSkill, hasDocumentation } from "@/lib/evidence/documented";
 
 function normalize(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, " ");
@@ -22,9 +32,11 @@ function result(
   criterion: Criterion,
   status: CriterionResult["status"],
   evidence: string[],
+  /** A graded share of the weight, for criteria that are not simply met or not. */
+  graded?: number,
 ): CriterionResult {
   const maxScore = criterion.required ? undefined : weightOf(criterion);
-  const factor = STATUS_FACTOR[status];
+  const factor = graded ?? STATUS_FACTOR[status];
   return {
     criterionId: criterion.id,
     status,
@@ -37,19 +49,30 @@ function result(
 
 function evaluateSkill(criterion: Criterion, evidence: ApplicantEvidence): CriterionResult {
   const config = criterion.config as SkillConfig;
-  const target = config.skillSlug ?? (config.skillName ? normalize(config.skillName) : null);
-  if (!target) return result(criterion, "unknown", ["This criterion has no skill configured."]);
+  const name = config.skillName ?? criterion.label;
+  if (!name) return result(criterion, "unknown", ["This criterion has no skill configured."]);
 
-  const match = evidence.skills.find(
-    (skill) => skill.slug === target || normalize(skill.name) === normalize(config.skillName ?? target),
+  // Judged on what the resume and research history show. The typed skills list
+  // is easy to pad and often incomplete, so it never decides this.
+  const documented = evidence.documented;
+  const selfListed = evidence.skills.some(
+    (skill) => normalize(skill.name) === normalize(name) || (config.skillSlug && skill.slug === config.skillSlug),
   );
-  if (!match) {
-    return result(criterion, "not_met", [`No profile entry found for ${config.skillName ?? target}.`]);
+  if (!documented || !hasDocumentation(documented)) {
+    return result(criterion, "unknown", [
+      `No resume or research experience on file to show ${name}.${selfListed ? " It is listed on the profile, which is not used for matching." : ""}`,
+    ]);
   }
-  const detail = [`Listed on profile as ${match.name}`];
-  if (match.proficiency) detail.push(`Self-reported level: ${match.proficiency}`);
-  if (match.context) detail.push(match.context);
-  return result(criterion, "met", detail);
+
+  const quote = documentsSkill(documented, name);
+  if (quote) {
+    return result(criterion, "met", [`${documented.hasResume ? "Resume" : "Research experience"}: ${quote}`]);
+  }
+  return result(criterion, "not_met", [
+    `${name} does not appear in the ${documented.hasResume ? "resume or research experience" : "research experience"}.${
+      selfListed ? " It is listed on the profile, which is not used for matching." : ""
+    }`,
+  ]);
 }
 
 function evaluateCoursework(criterion: Criterion, evidence: ApplicantEvidence): CriterionResult {
@@ -107,6 +130,13 @@ function evaluateYearLevel(criterion: Criterion, evidence: ApplicantEvidence): C
   if (withinMin && withinMax) {
     return result(criterion, "met", [`Student is in year ${evidence.yearLevel}. Requested ${range || "any year"}.`]);
   }
+  // One year either side is close enough to be worth a reviewer's look rather
+  // than a flat no: a strong second year applying to a "year 3 and up" project
+  // is exactly who a supervisor may want to hear from.
+  const offBy = Math.max(min !== null ? min - evidence.yearLevel : 0, max !== null ? evidence.yearLevel - max : 0);
+  if (offBy === 1) {
+    return result(criterion, "partially_met", [`Student is in year ${evidence.yearLevel}. Requested ${range}.`]);
+  }
   return result(criterion, "not_met", [`Student is in year ${evidence.yearLevel}. Requested ${range}.`]);
 }
 
@@ -154,18 +184,21 @@ function evaluateAvailability(criterion: Criterion, evidence: ApplicantEvidence)
 function evaluatePriorResearch(criterion: Criterion, evidence: ApplicantEvidence): CriterionResult {
   const config = criterion.config as PriorResearchConfig;
   const minimum = config.minExperiences ?? 1;
-  const count = evidence.experiences.length;
-  if (count >= minimum) {
-    return result(
-      criterion,
-      "met",
-      evidence.experiences.slice(0, 3).map((item) => `${item.title ?? "Research role"} at ${item.organization}.`),
-    );
-  }
-  if (count > 0) {
-    return result(criterion, "partially_met", [`${count} prior research experience listed. Requested ${minimum}.`]);
-  }
-  return result(criterion, "not_met", ["No prior research experience listed on this profile."]);
+  const documented = evidence.documented;
+  const count = Math.max(documented?.researchCount ?? 0, evidence.experiences.length);
+
+  const roleLines =
+    documented && documented.researchRoles.length > 0
+      ? documented.researchRoles
+          .slice(0, 3)
+          .map((role) => `${role.role}${role.organization ? ` at ${role.organization}` : ""}.`)
+      : evidence.experiences.slice(0, 3).map((item) => `${item.title ?? "Research role"} at ${item.organization}.`);
+  const track = documented ? describeTrackRecord({ ...documented, researchCount: count }) : null;
+  const lines = [...(track ? [`Documented: ${track}.`] : []), ...roleLines];
+
+  if (count >= minimum) return result(criterion, "met", lines);
+  if (count > 0) return result(criterion, "partially_met", [`${count} prior research experience found. Requested ${minimum}.`, ...roleLines]);
+  return result(criterion, "not_met", ["No prior research experience found in the resume or profile."]);
 }
 
 function evaluateResearchInterest(criterion: Criterion, evidence: ApplicantEvidence): CriterionResult {
@@ -184,31 +217,67 @@ function evaluateResearchInterest(criterion: Criterion, evidence: ApplicantEvide
   ]);
 }
 
+function describeMetric(record: AcademicMetric): string {
+  const twelve = toTwelvePointEquivalent(record);
+  const native = record.type === "institution_scale" && record.scaleMax === 12;
+  return twelve === null || native
+    ? formatMetric(record)
+    : `${formatMetric(record)} (about ${Number(twelve.toFixed(1))} on the 12 point scale)`;
+}
+
+/** Half a grade point below a minimum still counts for something. */
+const ACADEMIC_PARTIAL_GAP = 0.5;
+
 function evaluateAcademicMetric(criterion: Criterion, evidence: ApplicantEvidence): CriterionResult {
   const config = criterion.config as AcademicMetricConfig;
   if (evidence.academicRecords.length === 0) {
     return result(criterion, "unknown", ["No academic standing shared on this profile."]);
   }
+
+  // The strongest readable record is the one to judge on: a student who shared
+  // both a cumulative and a major average should not be marked on the lower.
+  const readable = evidence.academicRecords
+    .map((record) => ({ record, twelve: toTwelvePointEquivalent(record) }))
+    .filter((entry): entry is { record: AcademicMetric; twelve: number } => entry.twelve !== null)
+    .sort((a, b) => b.twelve - a.twelve);
+
   if (typeof config.minValue !== "number") {
-    // Weighted on the one-page form rather than given a cut-off. There is
-    // nothing to pass or fail, so this surfaces the number and stops there:
-    // "unknown" keeps it out of the preference score either way.
+    // Weighted on the one-page form rather than given a cut-off. Graded on the
+    // 12 point scale so the weight a researcher puts on GPA actually moves the
+    // score: an 11 or 12 earns nearly all of it, a 10 about half, and anything
+    // lower very little.
+    const best = readable[0];
+    if (!best) {
+      return result(criterion, "unknown", [
+        `Academic standing shared as ${formatMetric(evidence.academicRecords[0])}, on a scale that could not be compared.`,
+      ]);
+    }
+    const status =
+      best.twelve >= STRONG_TWELVE_POINT ? "met" : best.twelve >= FAIR_TWELVE_POINT ? "partially_met" : "not_met";
+    return result(criterion, status, [`Academic standing: ${describeMetric(best.record)}.`], academicStrength(best.twelve));
+  }
+
+  const minimum = {
+    value: config.minValue,
+    type: (config.metricType ?? "institution_scale") as AcademicMetricType,
+    scaleMax: config.scaleMax ?? null,
+  };
+  const compared = evidence.academicRecords
+    .map((record) => ({ record, outcome: compareToMinimum(record, minimum) }))
+    .filter((entry): entry is { record: AcademicMetric; outcome: { meets: boolean; gap: number } } => entry.outcome !== null)
+    .sort((a, b) => Number(b.outcome.meets) - Number(a.outcome.meets) || a.outcome.gap - b.outcome.gap);
+
+  const best = compared[0];
+  if (!best) {
     return result(criterion, "unknown", [
-      `Academic standing: ${evidence.academicRecords.map((record) => formatMetric(record)).join(", ")}. No minimum was set for this position.`,
+      `Academic standing shared as ${formatMetric(evidence.academicRecords[0])}. It uses a scale that could not be compared with the requested minimum.`,
     ]);
   }
-  const comparable = evidence.academicRecords.find(
-    (record: AcademicMetric) =>
-      record.type === (config.metricType ?? record.type) && (record.scaleMax ?? null) === (config.scaleMax ?? null),
-  );
-  if (!comparable) {
-    return result(criterion, "unknown", [
-      `Academic standing shared as ${formatMetric(evidence.academicRecords[0])}. It uses a different scale from the requested threshold.`,
-    ]);
-  }
-  const status = comparable.value >= config.minValue ? "met" : "not_met";
+  const status = best.outcome.meets ? "met" : best.outcome.gap <= ACADEMIC_PARTIAL_GAP ? "partially_met" : "not_met";
   return result(criterion, status, [
-    `Academic standing: ${formatMetric(comparable)}. Requested minimum ${config.minValue}.`,
+    `Academic standing: ${describeMetric(best.record)}. Requested minimum ${config.minValue}${
+      minimum.scaleMax ? ` on a ${minimum.scaleMax} point scale` : minimum.type === "percentage" ? " percent" : ""
+    }.`,
   ]);
 }
 

@@ -9,7 +9,6 @@ import { IMPORTANCE_LABEL } from "@/lib/criteria/weights";
 import { isEnabled } from "@/lib/flags";
 import { deadlineNote, formatDate, hoursLabel } from "@/lib/format";
 import {
-  COMPENSATION_LABELS,
   CRITERION_TYPE_LABELS,
   DURATION_LABELS,
   LOCATION_LABELS,
@@ -18,8 +17,11 @@ import {
   labelOr,
 } from "@/lib/labels";
 import { loadOpportunityDetail } from "@/lib/queries/opportunities";
-import { listDepartments, listResearchFields, listSkills } from "@/lib/queries/taxonomy";
+import { listDepartments, listResearchFields, listSkills, loadInstitution } from "@/lib/queries/taxonomy";
+import { institutionGradeScale } from "@/lib/gpa";
 import { CriteriaStep, LogisticsStep, PaperStep, ProjectStep, PublishStep, QuestionsStep, RoleStep, VideoStep } from "./step-forms";
+import { arrangementLabel } from "@/lib/future-opportunity";
+import { visibleQuestions } from "@/lib/video-links";
 
 export const metadata: Metadata = {
   title: "Edit opportunity",
@@ -33,7 +35,7 @@ const STEPS: Step[] = [
   { number: 4, label: "Candidate criteria", description: "What matters for this project, and how much each item counts." },
   { number: 5, label: "Application questions", description: "Questions written for this project rather than a generic form." },
   { number: 6, label: "Research paper", description: "Optionally attach a paper and ask applicants to respond to it." },
-  { number: 7, label: "Video response", description: "Optional. Off by default and never a platform requirement." },
+  { number: 7, label: "Video response", description: "Optional. Ask applicants for a short video." },
   { number: 8, label: "Preview", description: "Exactly what a student sees before they apply." },
   { number: 9, label: "Publish", description: "Confirm and make the listing live." },
 ];
@@ -72,15 +74,20 @@ export default async function EditOpportunityPage({
   const requested = Number(stepParam ?? furthest);
   const step = Number.isFinite(requested) ? Math.min(Math.max(Math.round(requested), 1), STEPS.length) : furthest;
 
-  const [fields, departments, skillOptions, videoFeature] = await Promise.all([
+  const [fields, departments, skillOptions, videoFeature, postingInstitution] = await Promise.all([
     listResearchFields(),
     user.institutionId ? listDepartments(user.institutionId) : Promise.resolve([]),
     listSkills(),
     isEnabled("VIDEO_RESPONSES_ENABLED"),
+    detail.opportunity.institutionId ? loadInstitution(detail.opportunity.institutionId) : Promise.resolve(null),
   ]);
+  const scale = institutionGradeScale(postingInstitution);
+  const gradeScale = { id: scale.id, label: scale.label, max: scale.max };
 
   const material = detail.materials[0];
   const paperQuestion = detail.questions.find((question) => question.type === "paper_response");
+  const videoQuestion = detail.questions.find((question) => question.type === "video_response");
+  const previewQuestions = visibleQuestions(detail.questions, detail.opportunity.videoResponseEnabled);
   const openQuestions = detail.questions.filter(
     (question) => question.type !== "paper_response" && question.type !== "video_response",
   );
@@ -131,6 +138,7 @@ export default async function EditOpportunityPage({
       {step === 3 ? (
         <LogisticsStep
           id={id}
+          futureOpportunity={detail.opportunity.futureOpportunity}
           draft={{
             numberOfOpenings: detail.opportunity.numberOfOpenings,
             startDate: detail.opportunity.startDate ?? "",
@@ -162,6 +170,7 @@ export default async function EditOpportunityPage({
           }))}
           skills={detail.skills.map((skill) => ({ name: skill.name, level: skill.requirementLevel }))}
           skillSuggestions={skillOptions.map((skill) => skill.name)}
+          gradeScale={gradeScale}
         />
       ) : null}
 
@@ -199,9 +208,10 @@ export default async function EditOpportunityPage({
         <VideoStep
           id={id}
           draft={{
-            videoResponseEnabled: detail.opportunity.videoResponseEnabled,
-            videoPrompt: detail.opportunity.videoPrompt ?? "",
-            videoMaxSeconds: detail.opportunity.videoMaxSeconds ?? 60,
+            enabled: detail.opportunity.videoResponseEnabled,
+            prompt: detail.opportunity.videoPrompt ?? "",
+            required: videoQuestion?.required ?? true,
+            maxSeconds: detail.opportunity.videoMaxSeconds ?? 60,
           }}
           featureEnabled={videoFeature}
         />
@@ -215,7 +225,7 @@ export default async function EditOpportunityPage({
 
           <article className="rounded-[12px] border border-line bg-white p-5">
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge tone={paid ? "forest" : "neutral"}>{labelOr(COMPENSATION_LABELS, detail.opportunity.compensationType)}</Badge>
+              <Badge tone={paid ? "forest" : "neutral"}>{arrangementLabel(detail.opportunity)}</Badge>
               {detail.opportunity.beginnerFriendly ? <Badge tone="gold">Accepting beginners</Badge> : null}
               <Badge tone="outline">{deadline.text}</Badge>
             </div>
@@ -292,11 +302,11 @@ export default async function EditOpportunityPage({
               </p>
             )}
 
-            {detail.questions.length > 0 ? (
+            {previewQuestions.length > 0 ? (
               <div className="mt-5">
                 <p className="text-[12px] font-medium text-subtle">Application questions</p>
                 <ol className="mt-2 flex flex-col gap-1.5">
-                  {detail.questions.map((question, index) => (
+                  {previewQuestions.map((question, index) => (
                     <li key={question.id} className="rounded-[8px] border border-line px-3 py-2">
                       <p className="text-[13.5px] leading-6 text-ink">
                         <span className="mr-2 font-mono text-[11.5px] text-subtle">{String(index + 1).padStart(2, "0")}</span>

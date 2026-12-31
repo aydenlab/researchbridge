@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/app/empty-state";
 import { OpportunityCard } from "@/components/app/opportunity-card";
 import { PageHeader } from "@/components/app/page-header";
 import { requireStudent } from "@/lib/auth/permissions";
+import { portalScope } from "@/lib/institutions";
 import { searchOpportunities } from "@/lib/queries/opportunities";
 
 export const metadata: Metadata = {
@@ -36,7 +37,7 @@ export default async function SavedPage() {
   }
 
   const ids = savedRows.map((row) => row.opportunityId);
-  const { items } = await searchOpportunities({ openOnly: false, perPage: 100 });
+  const { items } = await searchOpportunities({ institutionId: portalScope(user), openOnly: false, perPage: 100 });
   const order = new Map(ids.map((id, index) => [id, index]));
   const saved = items.filter((item) => order.has(item.id)).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
 

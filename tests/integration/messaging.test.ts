@@ -20,7 +20,7 @@ describe("who may open a conversation", () => {
     const researcher = await createResearcher();
     const student = await createStudent();
 
-    const result = await canMessage({ id: researcher.id, role: "researcher" }, student.id);
+    const result = await canMessage({ id: researcher.id, role: "researcher", institutionId: researcher.institutionId }, student.id);
     expect(result.allowed).toBe(true);
   });
 
@@ -29,7 +29,7 @@ describe("who may open a conversation", () => {
     const student = await createStudent();
     await follow(student.id, researcher.id);
 
-    const result = await canMessage({ id: student.id, role: "student" }, researcher.id);
+    const result = await canMessage({ id: student.id, role: "student", institutionId: student.institutionId }, researcher.id);
     expect(result.allowed).toBe(false);
     if (result.allowed) return;
     expect(result.reason).toContain("follow you back");
@@ -41,7 +41,7 @@ describe("who may open a conversation", () => {
     await follow(student.id, researcher.id);
     await follow(researcher.id, student.id);
 
-    expect((await canMessage({ id: student.id, role: "student" }, researcher.id)).allowed).toBe(true);
+    expect((await canMessage({ id: student.id, role: "student", institutionId: student.institutionId }, researcher.id)).allowed).toBe(true);
   });
 
   it("opens the inbox once the researcher has engaged with an application", async () => {
@@ -50,7 +50,7 @@ describe("who may open a conversation", () => {
     const opportunity = await createOpportunity(researcher.id);
     await createApplication(opportunity.id, student.id, { status: "shortlisted", submittedAt: new Date() });
 
-    expect((await canMessage({ id: student.id, role: "student" }, researcher.id)).allowed).toBe(true);
+    expect((await canMessage({ id: student.id, role: "student", institutionId: student.institutionId }, researcher.id)).allowed).toBe(true);
   });
 
   it("keeps the inbox shut while an application is only submitted", async () => {
@@ -59,7 +59,7 @@ describe("who may open a conversation", () => {
     const opportunity = await createOpportunity(researcher.id);
     await createApplication(opportunity.id, student.id, { status: "submitted", submittedAt: new Date() });
 
-    expect((await canMessage({ id: student.id, role: "student" }, researcher.id)).allowed).toBe(false);
+    expect((await canMessage({ id: student.id, role: "student", institutionId: student.institutionId }, researcher.id)).allowed).toBe(false);
   });
 
   it("keeps a conversation open once it exists, whatever happens to the follow", async () => {
@@ -67,7 +67,7 @@ describe("who may open a conversation", () => {
     const student = await createStudent();
     await send(researcher.id, student.id, "Your profile looked relevant to a project I am starting.");
 
-    expect((await canMessage({ id: student.id, role: "student" }, researcher.id)).allowed).toBe(true);
+    expect((await canMessage({ id: student.id, role: "student", institutionId: student.institutionId }, researcher.id)).allowed).toBe(true);
   });
 
   it("refuses one student writing to another, however they are connected", async () => {
@@ -76,7 +76,7 @@ describe("who may open a conversation", () => {
     await follow(one.id, two.id);
     await follow(two.id, one.id);
 
-    const result = await canMessage({ id: one.id, role: "student" }, two.id);
+    const result = await canMessage({ id: one.id, role: "student", institutionId: one.institutionId }, two.id);
     expect(result.allowed).toBe(false);
     if (result.allowed) return;
     expect(result.reason).toContain("students with researchers");
@@ -86,12 +86,12 @@ describe("who may open a conversation", () => {
     const one = await createResearcher();
     const two = await createResearcher();
 
-    expect((await canMessage({ id: one.id, role: "researcher" }, two.id)).allowed).toBe(false);
+    expect((await canMessage({ id: one.id, role: "researcher", institutionId: one.institutionId }, two.id)).allowed).toBe(false);
   });
 
   it("refuses a conversation with yourself", async () => {
     const student = await createStudent();
-    const result = await canMessage({ id: student.id, role: "student" }, student.id);
+    const result = await canMessage({ id: student.id, role: "student", institutionId: student.institutionId }, student.id);
     expect(result.allowed).toBe(false);
   });
 });
@@ -99,12 +99,14 @@ describe("who may open a conversation", () => {
 describe("threads and unread counts", () => {
   let researcherId = "";
   let studentId = "";
+  let institutionId: string | null = null;
 
   beforeEach(async () => {
     const researcher = await createResearcher();
     const student = await createStudent();
     researcherId = researcher.id;
     studentId = student.id;
+    institutionId = student.institutionId;
   });
 
   it("returns a thread in the order it was written, from either side", async () => {
@@ -137,7 +139,7 @@ describe("threads and unread counts", () => {
     await send(peer.id, studentId, "A message from before the two sides were separated.");
     await send(researcherId, studentId, "A message from a researcher.");
 
-    const conversations = await listConversations({ id: studentId, role: "student" });
+    const conversations = await listConversations({ id: studentId, role: "student", institutionId });
     expect(conversations.map((entry) => entry.person.id)).toEqual([researcherId]);
   });
 
@@ -147,7 +149,7 @@ describe("threads and unread counts", () => {
     await send(researcherId, other.id, "To the second student");
     await send(studentId, researcherId, "The latest word");
 
-    const conversations = await listConversations({ id: researcherId, role: "researcher" });
+    const conversations = await listConversations({ id: researcherId, role: "researcher", institutionId });
     expect(conversations).toHaveLength(2);
     expect(conversations[0].person.id).toBe(studentId);
     expect(conversations[0].lastMessage).toBe("The latest word");

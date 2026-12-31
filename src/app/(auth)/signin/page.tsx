@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth/session";
+import { listPortalInstitutions } from "@/lib/institutions";
 import { SignInForm } from "./sign-in-form";
 
 export const metadata: Metadata = {
@@ -9,7 +10,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function SignInPage() {
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ university?: string | string[] }>;
+}) {
   const user = await getSessionUser();
   if (user) {
     if (!user.role) redirect("/onboarding");
@@ -19,5 +24,9 @@ export default async function SignInPage() {
     redirect(user.role === "admin" ? "/admin" : user.role === "researcher" ? "/researcher" : "/dashboard");
   }
 
-  return <SignInForm />;
+  const { university } = await searchParams;
+  const universities = (await listPortalInstitutions()).map(({ name, slug, domains }) => ({ name, slug, domains }));
+  const chosen = universities.find((entry) => entry.slug === university) ?? null;
+
+  return <SignInForm university={chosen} universities={universities} />;
 }

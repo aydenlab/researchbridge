@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { OnboardingShell, type Step } from "@/components/app/onboarding-shell";
-import { requireUser } from "@/lib/auth/permissions";
+import { requireInstitutionChosen, requireUser } from "@/lib/auth/permissions";
 import { formatDate } from "@/lib/format";
 import { GRADE_SCALES, scaleForMetric } from "@/lib/gpa";
 import {
@@ -47,6 +47,7 @@ export default async function StudentOnboardingPage({
   searchParams: Promise<{ step?: string }>;
 }) {
   const user = await requireUser();
+  requireInstitutionChosen(user);
   if (user.role !== "student") redirect("/onboarding");
 
   const bundle = await loadStudentProfile(user.id);

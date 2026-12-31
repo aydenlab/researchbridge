@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { evaluateCriterion, evaluateDeterministic } from "@/lib/criteria/engine";
 import type { ApplicantEvidence, Criterion } from "@/lib/criteria/types";
+import { EMPTY_DOCUMENTED } from "@/lib/evidence/documented";
 import { IMPORTANCE_WEIGHT, summarizeAlignment, weightOf } from "@/lib/criteria/weights";
 
 function criterion(overrides: Partial<Criterion> & Pick<Criterion, "id" | "type" | "label">): Criterion {
@@ -31,6 +32,12 @@ const baseEvidence: ApplicantEvidence = {
   experiences: [],
   academicRecords: [],
   answers: [],
+  documented: {
+    ...EMPTY_DOCUMENTED,
+    hasResume: true,
+    text: "Summer Research Student, Population Health Lab\nCleaned clinical data in Python for a cohort study",
+    source: "resume_text",
+  },
 };
 
 describe("deterministic availability", () => {
@@ -63,7 +70,7 @@ describe("deterministic availability", () => {
 });
 
 describe("deterministic skills and coursework", () => {
-  it("matches a listed skill and carries its context as evidence", () => {
+  it("matches a skill the resume shows and quotes the line as evidence", () => {
     const result = evaluateCriterion(
       criterion({ id: "skill", type: "skill", label: "Python", config: { skillSlug: "python", skillName: "Python" } }),
       baseEvidence,
@@ -78,6 +85,23 @@ describe("deterministic skills and coursework", () => {
       baseEvidence,
     );
     expect(result?.status).toBe("not_met");
+  });
+
+  it("ignores a skill that is only typed into the profile", () => {
+    const result = evaluateCriterion(
+      criterion({ id: "skill", type: "skill", label: "Cell culture", config: { skillSlug: "cell-culture", skillName: "Cell culture" } }),
+      { ...baseEvidence, skills: [{ name: "Cell culture", slug: "cell-culture", proficiency: "expert", context: null }] },
+    );
+    expect(result?.status).toBe("not_met");
+    expect(result?.evidence[0]).toContain("not used for matching");
+  });
+
+  it("says there is nothing to judge when there is no resume or research", () => {
+    const result = evaluateCriterion(
+      criterion({ id: "skill", type: "skill", label: "Python", config: { skillSlug: "python", skillName: "Python" } }),
+      { ...baseEvidence, documented: EMPTY_DOCUMENTED },
+    );
+    expect(result?.status).toBe("unknown");
   });
 
   it("accepts any one of several alternative course codes", () => {
@@ -153,10 +177,7 @@ describe("weight normalization", () => {
   it("never lets one missing low-importance item swing the result by more than its weight", () => {
     const withSkill = summarizeAlignment(criteria, evaluateDeterministic(criteria, {
       ...baseEvidence,
-      skills: [
-        ...baseEvidence.skills,
-        { name: "Cell culture", slug: "cell-culture", proficiency: "working", context: null },
-      ],
+      documented: { ...baseEvidence.documented!, text: `${baseEvidence.documented!.text}\nMaintained cell culture lines` },
     }));
     const withoutSkill = summarizeAlignment(criteria, evaluateDeterministic(criteria, baseEvidence));
 
@@ -203,5 +224,38 @@ describe("weight normalization", () => {
     expect(summary.requiredUnmet).toBe(1);
     expect(summary.allRequiredMet).toBe(false);
     expect(summary.preferencePercent).toBe(83);
+  });
+});
+
+describe("leniency in deterministic criteria", () => {
+  const base = {
+    program: null, faculty: null, degreeLevel: null, yearLevel: 2, graduationYear: null, weeklyHours: null,
+    locationPreference: null, desiredStartDate: null, semesters: [], summerAvailable: null, skills: [], courses: [],
+    researchFields: [], experiences: [], academicRecords: [], answers: [],
+  };
+  const yearCriterion = {
+    id: "year", type: "year_level" as const, label: "Year 3 or above", description: null, required: false,
+    importance: "medium" as const, config: { minYear: 3 }, sortOrder: 0,
+  };
+  const gpaMinimum = {
+    id: "gpa", type: "academic_metric" as const, label: "Minimum GPA", description: null, required: false,
+    importance: "medium" as const, config: { minValue: 9, metricType: "institution_scale", scaleMax: 12 }, sortOrder: 1,
+  };
+
+  it("treats one year short as partly met rather than a flat no", () => {
+    expect(evaluateDeterministic([yearCriterion], base)[0].status).toBe("partially_met");
+    expect(evaluateDeterministic([yearCriterion], { ...base, yearLevel: 1 })[0].status).toBe("not_met");
+  });
+
+  it("checks a 4.0 student against a 12 point minimum instead of giving up", () => {
+    const strong = { ...base, academicRecords: [{ type: "gpa" as const, value: 3.6, scaleMax: 4, institutionScaleName: null }] };
+    const weak = { ...base, academicRecords: [{ type: "gpa" as const, value: 2.5, scaleMax: 4, institutionScaleName: null }] };
+    expect(evaluateDeterministic([gpaMinimum], strong)[0].status).toBe("met");
+    expect(evaluateDeterministic([gpaMinimum], weak)[0].status).toBe("not_met");
+  });
+
+  it("marks a grade just under the minimum as partly met", () => {
+    const close = { ...base, academicRecords: [{ type: "percentage" as const, value: 76, scaleMax: null, institutionScaleName: null }] };
+    expect(evaluateDeterministic([gpaMinimum], close)[0].status).toBe("partially_met");
   });
 });

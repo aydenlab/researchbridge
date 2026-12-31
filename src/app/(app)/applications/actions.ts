@@ -20,15 +20,26 @@ import { optionalText, toActionError } from "@/lib/action-utils";
 import { canTransition } from "@/lib/application-status";
 import { runApplicationAnalysis } from "@/lib/ai/application-analysis";
 import { evaluateDeterministic } from "@/lib/criteria/engine";
-import { AppError, type ActionResult } from "@/lib/errors";
+import type { ActionResult } from "@/lib/errors";
 import { recordAudit, recordEvent } from "@/lib/events";
+import { inPortal, OTHER_UNIVERSITY_MESSAGE } from "@/lib/institutions";
 import { COURSE_TYPE_ORDER, PAID_COMPENSATION, type CourseTypeOption } from "@/lib/labels";
 import { log } from "@/lib/log";
 import { sendApplicationReceived } from "@/lib/email";
 import { countApplicantTowardsEmail } from "@/lib/notifications/applicant-batch";
 import { loadApplication, loadCriteria, persistCriterionResults } from "@/lib/queries/applications";
 import { loadStudentProfile, toApplicantEvidence } from "@/lib/queries/student";
-import { storeFile } from "@/lib/storage";
+import { removeApplicationVideo, storeFile } from "@/lib/storage";
+import { queueEvidenceRefresh } from "@/lib/evidence/queue";
+import {
+  isVideoProvider,
+  parseVideoLink,
+  splitVideoQuestion,
+  VIDEO_FILE_SOURCE,
+  videoLinkProblem,
+  visibleQuestions,
+  type VideoAnswer,
+} from "@/lib/video-links";
 
 async function requireOwnedDraft(applicationId: string) {
   const user = await requireStudent();
@@ -59,17 +70,48 @@ async function persistAnswers(applicationId: string, questions: (typeof opportun
     }
 
     if (question.type === "video_response") {
-      const value = optionalText(formData, key);
-      // The researcher clicks this, so it has to be a web address and nothing else.
-      if (value && !/^https?:\/\/\S+$/i.test(value)) {
-        throw new AppError("Enter the video link as a full web address starting with http or https.", "invalid_url");
+      // Selecting "upload" changes nothing by itself. A file is attached by its own
+      // route, which clears any link at that moment, so looking at the option cannot
+      // cost a student the link they already saved.
+      if (formData.get(`${key}_provider`) === VIDEO_FILE_SOURCE) continue;
+      // Absent when the request is switched off, so the form never showed it.
+      // Leave whatever was saved alone rather than blanking it.
+      if (!formData.has(key)) continue;
+
+      const structuredAnswer = readVideoAnswer(formData, key);
+      const [saved] = await db
+        .select({ fileId: applicationAnswers.fileId })
+        .from(applicationAnswers)
+        .where(and(eq(applicationAnswers.applicationId, applicationId), eq(applicationAnswers.questionId, question.id)))
+        .limit(1);
+
+      if (saved?.fileId) {
+        // Only a link that works replaces an uploaded video. Half a link, or an empty
+        // box while trying another option, must not delete the file: this runs on
+        // autosave, seconds after a keystroke.
+        if (!structuredAnswer.videoId) continue;
+        // Conditional on the file read above, in case a new upload landed since.
+        const replaced = await db
+          .update(applicationAnswers)
+          .set({ structuredAnswer, fileId: null, updatedAt: new Date() })
+          .where(
+            and(
+              eq(applicationAnswers.applicationId, applicationId),
+              eq(applicationAnswers.questionId, question.id),
+              eq(applicationAnswers.fileId, saved.fileId),
+            ),
+          )
+          .returning({ id: applicationAnswers.id });
+        if (replaced.length > 0) await removeApplicationVideo(saved.fileId);
+        continue;
       }
+
       await db
         .insert(applicationAnswers)
-        .values({ applicationId, questionId: question.id, structuredAnswer: { externalUrl: value } })
+        .values({ applicationId, questionId: question.id, structuredAnswer })
         .onConflictDoUpdate({
           target: [applicationAnswers.applicationId, applicationAnswers.questionId],
-          set: { structuredAnswer: { externalUrl: value }, updatedAt: new Date() },
+          set: { structuredAnswer, updatedAt: new Date() },
         });
       continue;
     }
@@ -83,6 +125,68 @@ async function persistAnswers(applicationId: string, questions: (typeof opportun
         set: { textAnswer: value, updatedAt: new Date() },
       });
   }
+}
+
+/**
+ * A pasted video link, stored tidied up when it is a Loom or YouTube video
+ * and as typed when it is not. A draft keeps a half-pasted link so nothing is
+ * lost; the submit check is what refuses one that cannot be played.
+ */
+function readVideoAnswer(formData: FormData, key: string): VideoAnswer {
+  const raw = optionalText(formData, key);
+  const chosen = formData.get(`${key}_provider`);
+  const parsed = parseVideoLink(raw);
+  return {
+    provider: parsed?.provider ?? (isVideoProvider(chosen) ? chosen : null),
+    externalUrl: parsed?.url ?? raw,
+    videoId: parsed?.id ?? null,
+  };
+}
+
+/**
+ * What still stands between a draft and submission, by form field. Written
+ * questions are named by their number on the form; the video is named as such
+ * because it is not numbered there.
+ */
+function missingAnswers(
+  questions: (typeof opportunityQuestions.$inferSelect)[],
+  answers: Map<string, typeof applicationAnswers.$inferSelect>,
+) {
+  const { written } = splitVideoQuestion(questions);
+  const fieldErrors: Record<string, string[]> = {};
+  const needed: string[] = [];
+
+  for (const question of questions) {
+    const key = `q_${question.id}`;
+    const answer = answers.get(question.id);
+
+    if (question.type === "video_response") {
+      if (answer?.fileId) continue;
+      const stored = (answer?.structuredAnswer ?? null) as VideoAnswer | null;
+      const link = stored?.externalUrl?.trim() ?? "";
+      if (link && !parseVideoLink(link)) {
+        fieldErrors[key] = [videoLinkProblem(link, isVideoProvider(stored?.provider) ? stored.provider : null) ?? ""];
+        needed.push("a working video link");
+      } else if (!link && question.required) {
+        fieldErrors[key] = ["Add your video, as a link or an upload. This researcher asks every applicant for one."];
+        needed.push("your video");
+      }
+      continue;
+    }
+
+    if (!question.required) continue;
+    const empty = !answer
+      ? true
+      : question.type === "file_upload"
+        ? !answer.fileId
+        : !answer.textAnswer || answer.textAnswer.trim().length === 0;
+    if (empty) {
+      fieldErrors[key] = ["This question is required."];
+      needed.push(`question ${written.indexOf(question) + 1}`);
+    }
+  }
+
+  return { fieldErrors, needed };
 }
 
 /**
@@ -125,6 +229,9 @@ export async function submitApplicationAction(_prev: ActionResult | null, formDa
   if (!canTransition(bundle.application.status, "submitted", "student")) {
     return { ok: false as const, error: "This application has already been submitted." };
   }
+  if (!inPortal(user, bundle.opportunity.institutionId)) {
+    return { ok: false as const, error: OTHER_UNIVERSITY_MESSAGE };
+  }
   if (bundle.opportunity.status !== "published") {
     return { ok: false as const, error: "This position is no longer accepting applications." };
   }
@@ -139,25 +246,16 @@ export async function submitApplicationAction(_prev: ActionResult | null, formDa
     if (!refreshed) return { ok: false as const, error: "That application could not be found." };
 
     const answersByQuestion = new Map(refreshed.answers.map((answer) => [answer.questionId, answer]));
-    const missing = refreshed.questions.filter((question) => {
-      if (!question.required) return false;
-      const answer = answersByQuestion.get(question.id);
-      if (!answer) return true;
-      if (question.type === "file_upload") return !answer.fileId;
-      if (question.type === "video_response") {
-        const structured = answer.structuredAnswer as { externalUrl?: string } | null;
-        return !structured?.externalUrl;
-      }
-      return !answer.textAnswer || answer.textAnswer.trim().length === 0;
-    });
+    const { fieldErrors, needed } = missingAnswers(
+      visibleQuestions(refreshed.questions, refreshed.opportunity.videoResponseEnabled),
+      answersByQuestion,
+    );
 
-    if (missing.length > 0) {
+    if (needed.length > 0) {
       return {
         ok: false as const,
-        error: `Answer every required question before submitting. Still needed: ${missing
-          .map((question, index) => `question ${index + 1}`)
-          .join(", ")}. Your draft is saved.`,
-        fieldErrors: Object.fromEntries(missing.map((question) => [`q_${question.id}`, ["This question is required."]])),
+        error: `Answer every required question before submitting. Still needed: ${needed.join(", ")}. Your draft is saved.`,
+        fieldErrors,
       };
     }
 
@@ -211,6 +309,9 @@ export async function submitApplicationAction(_prev: ActionResult | null, formDa
         institutionScaleName: record.institutionScaleName,
         label: record.label,
       })),
+      // What the resume and research history showed at submission. Matching
+      // reads this rather than the typed skills above.
+      documented: profile.documented,
     };
 
     const submittedAt = new Date();
@@ -329,11 +430,13 @@ export async function withdrawApplicationAction(_prev: ActionResult | null, form
     }
 
     const now = new Date();
-    await db.transaction(async (tx) => {
-      await tx
+    const moved = await db.transaction(async (tx) => {
+      const updated = await tx
         .update(applications)
         .set({ status: "withdrawn", withdrawnAt: now, updatedAt: now })
-        .where(eq(applications.id, applicationId));
+        .where(and(eq(applications.id, applicationId), eq(applications.status, bundle.application.status)))
+        .returning({ id: applications.id });
+      if (updated.length === 0) return false;
       await tx.insert(applicationStatusHistory).values({
         applicationId,
         previousStatus: bundle.application.status,
@@ -347,7 +450,9 @@ export async function withdrawApplicationAction(_prev: ActionResult | null, form
         body: `${bundle.student.firstName} ${bundle.student.lastName} withdrew from ${bundle.opportunity.title}.`,
         link: `/researcher/opportunities/${bundle.opportunity.id}/applicants`,
       });
+      return true;
     });
+    if (!moved) return { ok: false as const, error: "This application has just changed. Reload the page and check where it stands." };
 
     await recordAudit({
       actorId: user.id,
@@ -377,7 +482,14 @@ export async function deleteDraftAction(_prev: ActionResult | null, formData: Fo
     if (row.status !== "draft") {
       return { ok: false as const, error: "Submitted applications are withdrawn rather than deleted." };
     }
+    // The answers cascade away with the draft, and an uploaded video would be left behind on disk.
+    const uploaded = await db
+      .select({ fileId: applicationAnswers.fileId })
+      .from(applicationAnswers)
+      .innerJoin(opportunityQuestions, eq(opportunityQuestions.id, applicationAnswers.questionId))
+      .where(and(eq(applicationAnswers.applicationId, applicationId), eq(opportunityQuestions.type, "video_response")));
     await db.delete(applications).where(eq(applications.id, applicationId));
+    for (const answer of uploaded) await removeApplicationVideo(answer.fileId);
   } catch (caught) {
     return toActionError(caught, "delete_draft_failed");
   }
@@ -459,6 +571,7 @@ export async function attachResumeAction(_prev: ActionResult | null, formData: F
       .update(studentProfiles)
       .set({ resumeFileId: stored.id, updatedAt: new Date() })
       .where(eq(studentProfiles.userId, user.id));
+    queueEvidenceRefresh(user.id);
 
     await recordAudit({
       actorId: user.id,

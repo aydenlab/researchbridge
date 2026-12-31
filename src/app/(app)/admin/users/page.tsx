@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AdminPanel, DataTable, FilterTabs } from "@/components/app/admin-ui";
+import { AdminPanel, DataTable, FilterTabs, UniversityTabs } from "@/components/app/admin-ui";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -8,8 +8,9 @@ import { Input } from "@/components/ui/field";
 import { requireAdmin } from "@/lib/auth/permissions";
 import { formatShortDate } from "@/lib/format";
 import { VERIFICATION_LABELS, labelOr } from "@/lib/labels";
+import { listPortalInstitutions } from "@/lib/institutions";
 import { adminUsers } from "@/lib/queries/admin";
-import { AccountControls, RoleControls } from "./account-controls";
+import { AccountControls, InstitutionControls, RoleControls } from "./account-controls";
 
 export const metadata: Metadata = {
   title: "Users",
@@ -26,12 +27,13 @@ const STATUS_TONE = {
 export default async function AdminUsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ filter?: string; q?: string }>;
+  searchParams: Promise<{ filter?: string; q?: string; university?: string }>;
 }) {
   await requireAdmin();
-  const { filter, q } = await searchParams;
+  const { filter, q, university } = await searchParams;
 
-  const rows = await adminUsers(filter, q);
+  const [rows, portals] = await Promise.all([adminUsers(filter, q, university), listPortalInstitutions()]);
+  const universities = portals.map((portal) => ({ id: portal.id, slug: portal.slug, name: portal.name }));
   const students = rows.filter((row) => row.role === "student").length;
   const researchers = rows.filter((row) => row.role === "researcher").length;
 
@@ -48,6 +50,7 @@ export default async function AdminUsersPage({
         <FilterTabs
           base="/admin/users"
           current={filter ?? ""}
+          keep={{ university, q }}
           tabs={[
             { value: "", label: "All", count: rows.length },
             { value: "student", label: "Students", count: students },
@@ -57,6 +60,7 @@ export default async function AdminUsersPage({
         />
         <form action="/admin/users" method="get" className="ml-auto flex gap-2">
           {filter ? <input type="hidden" name="filter" value={filter} /> : null}
+          {university ? <input type="hidden" name="university" value={university} /> : null}
           <label htmlFor="user-search" className="sr-only">
             Search by email
           </label>
@@ -65,6 +69,10 @@ export default async function AdminUsersPage({
             Search
           </button>
         </form>
+      </div>
+
+      <div className="mb-4">
+        <UniversityTabs base="/admin/users" current={university ?? ""} universities={universities} keep={{ filter, q }} />
       </div>
 
       <AdminPanel title="Accounts" description={`${rows.length} shown`}>
@@ -94,7 +102,7 @@ export default async function AdminUsersPage({
                 <span className="text-[12px] text-subtle">{row.studentCompletion} percent complete</span>
               ) : null}
             </div>,
-            row.institutionName ?? "Not linked",
+            row.institutionName ?? (row.role === "admin" ? "All universities" : "Not linked"),
             <Badge key={`${row.id}-status`} tone={STATUS_TONE[row.accountStatus]}>
               {row.accountStatus}
             </Badge>,
@@ -108,6 +116,9 @@ export default async function AdminUsersPage({
             <div key={`${row.id}-actions`} className="flex flex-col gap-2">
               <AccountControls userId={row.id} status={row.accountStatus} />
               <RoleControls userId={row.id} role={row.role} />
+              {row.role !== "admin" ? (
+                <InstitutionControls userId={row.id} institutionId={row.institutionId} universities={universities} />
+              ) : null}
               {row.role === "researcher" ? (
                 <Link
                   href={`/admin/researchers/${row.id}`}

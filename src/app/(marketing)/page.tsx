@@ -5,6 +5,11 @@ import { FaqList } from "@/components/marketing/faq";
 import { Hero } from "@/components/marketing/hero";
 import { DiscoveryMock, EvidenceMock, PipelineMock } from "@/components/marketing/product-mocks";
 import { Reveal } from "@/components/marketing/reveal";
+import { INDEPENDENCE_NOTE, UniversityCards } from "@/components/marketing/universities";
+import { joinNames, listPortalInstitutions } from "@/lib/institutions";
+
+// Lists the universities open on the platform, read live from the database.
+export const dynamic = "force-dynamic";
 
 const SWITCH_BLOCKS = [
   {
@@ -47,10 +52,42 @@ const PROBLEMS = [
   { Icon: Network, title: "Word of mouth", body: "Positions get filled through existing contacts, which is hardest on students who do not already have a network." },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const universities = await listPortalInstitutions();
+  const names = joinNames(universities.map((university) => university.name));
+
   return (
     <>
-      <Hero />
+      <Hero badge={universities.length > 0 ? `Now open at ${joinNames(universities.map((university) => university.shortName ?? university.name))}` : undefined} />
+
+      {universities.length > 0 ? (
+        <section id="universities" className="scroll-mt-20 px-5 pb-4 pt-20 sm:px-6 sm:pt-28">
+          <div className="mx-auto max-w-5xl">
+            <Reveal>
+              <p className="mb-6 text-[13px] font-medium tracking-[0.14px] text-subtle">Choose your university</p>
+            </Reveal>
+            <Reveal delay={60}>
+              <h2
+                className="mb-5 max-w-3xl font-display text-3xl text-ink sm:text-4xl md:text-5xl"
+                style={{ fontWeight: 400, lineHeight: 1.08, letterSpacing: "-0.5px" }}
+              >
+                Every university gets its own portal.
+              </h2>
+            </Reveal>
+            <Reveal delay={100}>
+              <p className="rb-measure mb-10 text-[15.5px] leading-7 text-muted">
+                Sign up with your university email and you join that university&apos;s portal: its open positions, its
+                researchers, and its students. Students apply only to positions at their own university, and researchers
+                only see applicants from theirs.
+              </p>
+            </Reveal>
+            <UniversityCards universities={universities} />
+            <Reveal delay={140}>
+              <p className="mt-6 text-[12.5px] leading-5 text-subtle">{INDEPENDENCE_NOTE}</p>
+            </Reveal>
+          </div>
+        </section>
+      ) : null}
 
       <section className="px-5 pb-16 pt-28 sm:px-6 sm:pb-20 sm:pt-40 lg:pb-28 lg:pt-52">
         <div className="mx-auto grid max-w-5xl items-start gap-12 lg:grid-cols-2 lg:gap-20">
@@ -348,8 +385,9 @@ export default function HomePage() {
                 Stop sending cold emails into the void.
               </h2>
               <p className="mx-auto mt-5 max-w-xl text-[15px] leading-7 text-white/80">
-                ResearchBridge is piloting at one university, in health and life sciences. Students take part for
-                free.
+                {universities.length > 0
+                  ? `ResearchBridge is open at ${names}, starting in health and life sciences. Students take part for free.`
+                  : "ResearchBridge is piloting at one university, in health and life sciences. Students take part for free."}
               </p>
               <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                 <ButtonLink href="/signup" size="lg" variant="onDark">

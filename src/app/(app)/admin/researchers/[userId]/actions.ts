@@ -76,10 +76,15 @@ export async function updateResearcherProfileAction(_prev: ActionResult | null, 
         // The institution follows the address, the way it does at sign-in, so a
         // corrected domain does not leave somebody filed under the wrong one.
         const institution = await resolveInstitutionForEmail(email);
-        await tx
-          .update(users)
-          .set({ email, institutionId: institution?.id ?? existing.institutionId, updatedAt: now })
-          .where(eq(users.id, userId));
+        const institutionId = institution?.id ?? existing.institutionId;
+        await tx.update(users).set({ email, institutionId, updatedAt: now }).where(eq(users.id, userId));
+        // Their postings belong to the same portal they do.
+        if (institutionId !== existing.institutionId) {
+          await tx
+            .update(opportunities)
+            .set({ institutionId, updatedAt: now })
+            .where(eq(opportunities.researcherId, userId));
+        }
       }
 
       await tx

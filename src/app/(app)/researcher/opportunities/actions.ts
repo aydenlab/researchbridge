@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
@@ -14,6 +14,7 @@ import {
   opportunityQuestions,
   opportunityResearchMaterials,
   opportunitySkills,
+  researcherProfiles,
   researchFields,
 } from "@/db";
 import {
@@ -26,15 +27,26 @@ import { checkboxValue, formList, formValues, optionalText, parseForm, toActionE
 import type { ResubmitResult } from "@/lib/action-utils";
 import type { ActionResult } from "@/lib/errors";
 import { criteriaFromWeights, readWeights } from "@/lib/criteria/from-weights";
+import {
+  buildFutureOpportunity,
+  FUTURE_DURATION_TEXT,
+  FUTURE_DURATIONS,
+  FUTURE_MAX_AREAS,
+  FUTURE_WEIGHTS,
+} from "@/lib/future-opportunity";
 import { recordAudit, recordEvent } from "@/lib/events";
 import { slugify } from "@/lib/format";
 import { PROJECT_OUTCOME_LABELS } from "@/lib/labels";
 import { log } from "@/lib/log";
 import { isEnabled } from "@/lib/flags";
 
-import { ensureResearchField, ensureSkill } from "@/lib/queries/taxonomy";
+import { queueOpportunityRegrade } from "@/lib/evidence/queue";
+import { activeFutureOpportunity } from "@/lib/queries/researcher";
+import { ensureResearchField, ensureSkill, loadInstitution } from "@/lib/queries/taxonomy";
+import { institutionGradeScale, minimumGradeConfig } from "@/lib/gpa";
 import {
   DEFAULT_PAPER_PROMPT,
+  futureOpportunitySchema,
   logisticsStepSchema,
   OTHER_CHOICE,
   paperStepSchema,
@@ -42,7 +54,9 @@ import {
   roleStepSchema,
   simpleOpportunitySchema,
   videoStepSchema,
+  type VideoRequestInput,
 } from "@/lib/validation/opportunity";
+import { VIDEO_PROMPT_SUGGESTIONS } from "@/lib/video-links";
 
 const TOTAL_STEPS = 9;
 
@@ -60,6 +74,63 @@ async function uniqueSlug(title: string, opportunityId: string): Promise<string>
     counter += 1;
     candidate = `${base}-${counter}`;
   }
+}
+
+/** Questions that are written by their own wizard step rather than the open question list. */
+const STEP_OWNED_QUESTIONS = ["paper_response", "video_response"] as const;
+
+/**
+ * Records whether a position asks for a video and what it should cover.
+ *
+ * The opportunity columns say whether the request is live; the question row is
+ * what a student's answer hangs off. Switching the request off leaves that row
+ * in place, because deleting it would cascade away videos students already
+ * sent, and turning it back on picks the same row up again.
+ */
+async function applyVideoRequest(opportunityId: string, input: VideoRequestInput) {
+  const prompt = input.videoPrompt ?? VIDEO_PROMPT_SUGGESTIONS[0];
+  await db.transaction(async (tx) => {
+    await tx
+      .update(opportunities)
+      .set({
+        videoResponseEnabled: input.videoResponseEnabled,
+        // Kept while switched off so turning it back on restores what was written.
+        ...(input.videoResponseEnabled ? { videoPrompt: prompt, videoMaxSeconds: input.videoMaxSeconds } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(opportunities.id, opportunityId));
+
+    if (!input.videoResponseEnabled) return;
+
+    const [existing] = await tx
+      .select({ id: opportunityQuestions.id })
+      .from(opportunityQuestions)
+      .where(and(eq(opportunityQuestions.opportunityId, opportunityId), eq(opportunityQuestions.type, "video_response")))
+      .limit(1);
+
+    const values = {
+      prompt,
+      helpText: null,
+      required: input.videoRequired,
+      config: { maxSeconds: input.videoMaxSeconds },
+    };
+
+    if (existing) {
+      await tx.update(opportunityQuestions).set(values).where(eq(opportunityQuestions.id, existing.id));
+      return;
+    }
+
+    const [{ count }] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(opportunityQuestions)
+      .where(eq(opportunityQuestions.opportunityId, opportunityId));
+    await tx.insert(opportunityQuestions).values({
+      opportunityId,
+      type: "video_response",
+      sortOrder: count,
+      ...values,
+    });
+  });
 }
 
 /**
@@ -172,6 +243,10 @@ export async function createSimpleOpportunityAction(
         .onConflictDoNothing();
     }
 
+    if (data.videoResponseEnabled && (await isEnabled("VIDEO_RESPONSES_ENABLED"))) {
+      await applyVideoRequest(row.id, data);
+    }
+
     await recordEvent({
       name: "opportunity_created",
       userId: user.id,
@@ -200,6 +275,176 @@ export async function createSimpleOpportunityAction(
     log.info("opportunity_posted_simple", { opportunityId: row.id, status });
   } catch (error) {
     return { ...toActionError(error, "create_simple_opportunity_failed"), values: formValues(formData) };
+  }
+
+  redirect(`/opportunities/${slug}`);
+}
+
+/**
+ * Creates a Future Research Opportunity for a researcher with no defined
+ * project. The listing is written from their profile, so all they confirm is
+ * the research areas to be matched on. It goes live, or into review, the same
+ * way the one-page form does, and from then on it is an ordinary posting:
+ * matched, applied to, reviewed, and messaged like any other.
+ *
+ * One live future posting per researcher. A second submit, a double click, or
+ * a stale tab lands on the one that already exists rather than duplicating it.
+ */
+export async function createFutureOpportunityAction(
+  _prev: ResubmitResult | null,
+  formData: FormData,
+): Promise<ResubmitResult> {
+  const parsed = parseForm(futureOpportunitySchema, formData);
+  if (!parsed.ok) return { ...parsed.result, values: formValues(formData) };
+
+  const user = await requireResearcher();
+
+  let slug = "";
+
+  try {
+    const existing = await activeFutureOpportunity(user.id);
+    if (existing) {
+      slug = existing.slug;
+    } else {
+      const data = parsed.data;
+
+      const fieldIds = [...data.researchFieldIds];
+      if (data.researchAreaOtherSelected && data.researchAreaOther) {
+        fieldIds.push(await ensureResearchField(data.researchAreaOther));
+      }
+      const uniqueFieldIds = [...new Set(fieldIds)].slice(0, FUTURE_MAX_AREAS);
+
+      const [profile] = await db
+        .select({
+          firstName: researcherProfiles.firstName,
+          lastName: researcherProfiles.lastName,
+          title: researcherProfiles.title,
+          labName: researcherProfiles.labName,
+          biography: researcherProfiles.biography,
+          recruitingNeeds: researcherProfiles.recruitingNeeds,
+        })
+        .from(researcherProfiles)
+        .where(eq(researcherProfiles.userId, user.id))
+        .limit(1);
+
+      const fields =
+        uniqueFieldIds.length > 0
+          ? await db
+              .select({ id: researchFields.id, name: researchFields.name, slug: researchFields.slug })
+              .from(researchFields)
+              .where(inArray(researchFields.id, uniqueFieldIds))
+          : [];
+      if (fields.length === 0) {
+        return {
+          ok: false,
+          error: "Choose at least one research area so students in it can be matched to you.",
+          fieldErrors: { researchFieldIds: ["Choose at least one research area."] },
+          values: formValues(formData),
+        };
+      }
+      // Keep the order the researcher sees on their profile rather than the database's.
+      const ordered = uniqueFieldIds
+        .map((id) => fields.find((field) => field.id === id))
+        .filter((field): field is (typeof fields)[number] => Boolean(field));
+
+      const content = buildFutureOpportunity({
+        researcherName: profile ? `${profile.firstName} ${profile.lastName}`.trim() : (user.displayName ?? ""),
+        researcherTitle: profile?.title ?? null,
+        department: data.department,
+        labName: profile?.labName ?? null,
+        areaNames: ordered.map((field) => field.name),
+        biography: profile?.biography ?? null,
+        recruitingNeeds: profile?.recruitingNeeds ?? null,
+        note: data.note,
+      });
+
+      const candidate = await uniqueSlug(content.title, "");
+      const reviewRequired = (await isEnabled("OPPORTUNITY_REVIEW_REQUIRED")) || !isVerifiedResearcher(user);
+      const status = reviewRequired ? "pending_review" : "published";
+      const now = new Date();
+
+      const criteria = criteriaFromWeights({
+        weights: FUTURE_WEIGHTS,
+        fields: ordered.map((field) => ({ name: field.name, slug: field.slug })),
+        skillNames: [],
+        priorResearchRequired: false,
+      });
+
+      const row = await db.transaction(async (tx) => {
+        const [inserted] = await tx
+          .insert(opportunities)
+          .values({
+            institutionId: user.institutionId ?? null,
+            researcherId: user.id,
+            title: content.title,
+            slug: candidate,
+            summary: content.summary,
+            description: content.description,
+            department: data.department,
+            labName: profile?.labName ?? null,
+            numberOfOpenings: 1,
+            // No deadline: it stays open until the researcher closes it.
+            deadline: null,
+            duration: FUTURE_DURATION_TEXT,
+            // Hybrid and an unclassified arrangement keep location and pay out
+            // of matching, since neither is decided yet.
+            locationMode: "hybrid",
+            compensationType: "other",
+            compensationDetails: "To be agreed with the researcher if an opportunity comes up.",
+            futureOpportunity: true,
+            status,
+            publishedAt: status === "published" ? now : null,
+            draftStep: TOTAL_STEPS,
+          })
+          .returning({ id: opportunities.id, slug: opportunities.slug });
+
+        await tx
+          .insert(opportunityDurations)
+          .values(FUTURE_DURATIONS.map((duration) => ({ opportunityId: inserted.id, duration })));
+        await tx
+          .insert(opportunityFields)
+          .values(ordered.map((field) => ({ opportunityId: inserted.id, researchFieldId: field.id })));
+        if (criteria.length > 0) {
+          await tx
+            .insert(opportunityCriteria)
+            .values(criteria.map((criterion) => ({ ...criterion, opportunityId: inserted.id })));
+        }
+        return inserted;
+      });
+
+      slug = row.slug;
+
+      await recordEvent({
+        name: "opportunity_created",
+        userId: user.id,
+        institutionId: user.institutionId,
+        subjectType: "opportunity",
+        subjectId: row.id,
+        properties: { futureOpportunity: true },
+      });
+      if (status === "published") {
+        await recordEvent({
+          name: "opportunity_published",
+          userId: user.id,
+          institutionId: user.institutionId,
+          subjectType: "opportunity",
+          subjectId: row.id,
+          properties: { futureOpportunity: true },
+        });
+      }
+      await recordAudit({
+        actorId: user.id,
+        action: status === "published" ? "opportunity_published" : "opportunity_queued",
+        subjectType: "opportunity",
+        subjectId: row.id,
+      });
+
+      revalidatePath("/opportunities");
+      revalidatePath("/researcher/opportunities");
+      log.info("future_opportunity_posted", { opportunityId: row.id, status });
+    }
+  } catch (error) {
+    return { ...toActionError(error, "create_future_opportunity_failed"), values: formValues(formData) };
   }
 
   redirect(`/opportunities/${slug}`);
@@ -282,6 +527,13 @@ export async function saveLogisticsStepAction(_prev: ActionResult | null, formDa
 
   try {
     const { opportunity } = await requireManagedOpportunity(opportunityId);
+    if (!parsed.data.deadline && !opportunity.futureOpportunity) {
+      return {
+        ok: false as const,
+        error: "Some fields need attention before this can be saved.",
+        fieldErrors: { deadline: ["Application deadline is required."] },
+      };
+    }
     await db
       .update(opportunities)
       .set({
@@ -324,6 +576,10 @@ export async function saveCriteriaStepAction(_prev: ActionResult | null, formDat
 
   try {
     const { opportunity } = await requireManagedOpportunity(opportunityId);
+    // A minimum grade is typed on the posting university's own scale.
+    const gradeScale = institutionGradeScale(
+      opportunity.institutionId ? await loadInstitution(opportunity.institutionId) : null,
+    );
 
     const types = formData.getAll("criterionType").map(String);
     const labels = formData.getAll("criterionLabel").map(String);
@@ -364,7 +620,7 @@ export async function saveCriteriaStepAction(_prev: ActionResult | null, formDat
         config = { keywords: raw.split(",").map((value) => value.trim()).filter(Boolean) };
       } else if (type === "academic_metric") {
         const value = Number.parseFloat(raw);
-        config = Number.isFinite(value) ? { minValue: value, metricType: "institution_scale", scaleMax: 12 } : {};
+        config = Number.isFinite(value) ? minimumGradeConfig(gradeScale, value) : {};
       }
 
       rows.push({
@@ -386,6 +642,8 @@ export async function saveCriteriaStepAction(_prev: ActionResult | null, formDat
       await tx.delete(opportunityCriteria).where(eq(opportunityCriteria.opportunityId, opportunity.id));
       if (rows.length > 0) await tx.insert(opportunityCriteria).values(rows);
     });
+    // Replacing criteria drops existing applicants' stored results with them.
+    queueOpportunityRegrade(opportunity.id);
 
     await db.delete(opportunitySkills).where(eq(opportunitySkills.opportunityId, opportunity.id));
     const seen = new Set<string>();
@@ -426,12 +684,6 @@ export async function saveQuestionsStepAction(_prev: ActionResult | null, formDa
     const options = formData.getAll("questionOptions").map(String);
     const maxLengths = formData.getAll("questionMaxLength").map(String);
 
-    const existing = await db
-      .select()
-      .from(opportunityQuestions)
-      .where(eq(opportunityQuestions.opportunityId, opportunity.id));
-    const paperQuestion = existing.find((question) => question.type === "paper_response");
-
     const rows: (typeof opportunityQuestions.$inferInsert)[] = [];
     for (let index = 0; index < prompts.length; index += 1) {
       const prompt = prompts[index]?.trim();
@@ -456,21 +708,26 @@ export async function saveQuestionsStepAction(_prev: ActionResult | null, formDa
       });
     }
 
-    if (paperQuestion) {
-      rows.push({
-        opportunityId: opportunity.id,
-        type: "paper_response",
-        prompt: paperQuestion.prompt,
-        helpText: paperQuestion.helpText,
-        required: paperQuestion.required,
-        config: paperQuestion.config,
-        sortOrder: rows.length,
-      });
-    }
-
+    // The paper and video questions belong to their own steps. Deleting and
+    // recreating them here would cascade away every answer students gave to
+    // them, so only the open questions are rewritten and those two keep their
+    // rows, moved after the new list.
     await db.transaction(async (tx) => {
-      await tx.delete(opportunityQuestions).where(eq(opportunityQuestions.opportunityId, opportunity.id));
+      await tx
+        .delete(opportunityQuestions)
+        .where(
+          and(
+            eq(opportunityQuestions.opportunityId, opportunity.id),
+            notInArray(opportunityQuestions.type, [...STEP_OWNED_QUESTIONS]),
+          ),
+        );
       if (rows.length > 0) await tx.insert(opportunityQuestions).values(rows);
+      for (const [offset, type] of STEP_OWNED_QUESTIONS.entries()) {
+        await tx
+          .update(opportunityQuestions)
+          .set({ sortOrder: rows.length + offset })
+          .where(and(eq(opportunityQuestions.opportunityId, opportunity.id), eq(opportunityQuestions.type, type)));
+      }
     });
 
     await advance(opportunity.id, 5);
@@ -551,49 +808,16 @@ export async function saveVideoStepAction(_prev: ActionResult | null, formData: 
 
   try {
     const { opportunity } = await requireManagedOpportunity(opportunityId);
-    await db
-      .update(opportunities)
-      .set({
-        videoResponseEnabled: parsed.data.videoResponseEnabled,
-        videoPrompt: parsed.data.videoPrompt,
-        videoMaxSeconds: parsed.data.videoMaxSeconds,
-        updatedAt: new Date(),
-      })
-      .where(eq(opportunities.id, opportunity.id));
-
-    const existing = await db
-      .select()
-      .from(opportunityQuestions)
-      .where(and(eq(opportunityQuestions.opportunityId, opportunity.id), eq(opportunityQuestions.type, "video_response")));
-
-    if (parsed.data.videoResponseEnabled) {
-      const prompt = parsed.data.videoPrompt ?? "Record a short introduction describing why this project interests you.";
-      if (existing[0]) {
-        await db.update(opportunityQuestions).set({ prompt }).where(eq(opportunityQuestions.id, existing[0].id));
-      } else {
-        const [{ count }] = await db
-          .select({ count: sql<number>`count(*)::int` })
-          .from(opportunityQuestions)
-          .where(eq(opportunityQuestions.opportunityId, opportunity.id));
-        await db.insert(opportunityQuestions).values({
-          opportunityId: opportunity.id,
-          type: "video_response",
-          prompt,
-          helpText: "Record it wherever you like and paste a link the researcher can open.",
-          required: false,
-          config: { maxSeconds: parsed.data.videoMaxSeconds },
-          sortOrder: count,
-        });
-      }
-    } else if (existing[0]) {
-      await db.delete(opportunityQuestions).where(eq(opportunityQuestions.id, existing[0].id));
+    if (parsed.data.videoResponseEnabled && !(await isEnabled("VIDEO_RESPONSES_ENABLED"))) {
+      return { ok: false as const, error: "Video responses are switched off on ResearchBridge at the moment." };
     }
-
+    await applyVideoRequest(opportunity.id, parsed.data);
     await advance(opportunity.id, 7);
   } catch (error) {
     return toActionError(error, "save_video_step_failed");
   }
 
+  revalidatePath(`/researcher/opportunities/${opportunityId}/applicants`, "layout");
   redirect(`/researcher/opportunities/${opportunityId}/edit?step=8`);
 }
 

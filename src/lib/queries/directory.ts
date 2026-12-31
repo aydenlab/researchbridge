@@ -17,7 +17,15 @@ import {
 
 const PER_PAGE = 20;
 
+/** Each university is its own portal: a directory only lists the viewer's own. */
+function portalCondition(institutionId: string | null | undefined): SQL[] {
+  if (institutionId === undefined) return [];
+  return [institutionId ? eq(users.institutionId, institutionId) : sql`false`];
+}
+
 export type DirectoryFilters = {
+  /** The viewer's university portal. Undefined for admins. See portalScope. */
+  institutionId?: string | null;
   q?: string;
   fields?: string[];
   page?: number;
@@ -85,6 +93,7 @@ export async function searchStudents(filters: StudentDirectoryFilters) {
     eq(users.role, "student"),
     ne(users.accountStatus, "disabled"),
     sql`${users.onboardingCompletedAt} is not null`,
+    ...portalCondition(filters.institutionId),
   ];
 
   if (filters.q) {
@@ -286,6 +295,7 @@ export async function searchResearchers(filters: ResearcherDirectoryFilters) {
   const conditions: SQL[] = [
     ne(users.accountStatus, "disabled"),
     eq(researcherProfiles.verificationStatus, "verified"),
+    ...portalCondition(filters.institutionId),
   ];
 
   if (filters.q) {

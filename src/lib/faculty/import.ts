@@ -283,7 +283,9 @@ async function upsertCandidate(
   } else {
     await db
       .update(users)
-      .set({ role: "researcher", institutionId: institution, updatedAt: now })
+      // A refresh that cannot place the person keeps the university they had,
+      // rather than dropping them out of every portal.
+      .set({ role: "researcher", ...(institution ? { institutionId: institution } : {}), updatedAt: now })
       .where(eq(users.id, userId));
   }
 

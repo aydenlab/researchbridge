@@ -1,5 +1,5 @@
 {
-  "id": "418701d4-caa7-47ee-b8a3-9c8f665cb0c6",
+  "id": "2ed3a083-9dc0-442c-958b-2658595bed15",
   "prevId": "7b16363a-3e1e-4cee-b850-7ae06e87b2f6",
   "version": "7",
   "dialect": "postgresql",
@@ -2572,6 +2572,13 @@
           "notNull": true,
           "default": false
         },
+        "future_opportunity": {
+          "name": "future_opportunity",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "video_response_enabled": {
           "name": "video_response_enabled",
           "type": "boolean",
@@ -4179,20 +4186,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "applicant_email_every": {
-          "name": "applicant_email_every",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 10
-        },
-        "applicants_since_email": {
-          "name": "applicants_since_email",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "prefilled_source": {
           "name": "prefilled_source",

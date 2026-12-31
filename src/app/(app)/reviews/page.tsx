@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { ReviewCard } from "@/components/app/review-card";
 import { ButtonLink } from "@/components/ui/button";
 import { currentUser } from "@/lib/auth/permissions";
+import { portalScope } from "@/lib/institutions";
 import { REVIEW_TASK_LABELS, REVIEW_TASK_ORDER } from "@/lib/labels";
 import { searchOpportunities } from "@/lib/queries/opportunities";
 
@@ -34,6 +35,7 @@ export default async function ReviewsPage({
   const authorshipOnly = params.authorship === "1";
 
   const results = await searchOpportunities({
+    institutionId: portalScope(user),
     kind: "review_project",
     q: typeof params.q === "string" ? params.q.trim() : undefined,
     reviewTasks: selectedTasks,

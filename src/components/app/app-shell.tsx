@@ -17,6 +17,8 @@ export function AppHeader({
   email,
   photoFileId,
   roleLabel,
+  portalLabel,
+  portalName,
   unreadCount,
   unreadMessageCount,
 }: {
@@ -26,6 +28,10 @@ export function AppHeader({
   email: string;
   photoFileId: string | null;
   roleLabel: string;
+  /** Short name of the university portal the account is in, beside the logo. */
+  portalLabel: string | null;
+  /** Full name of that university, in the account menu. */
+  portalName: string | null;
   unreadCount: number;
   unreadMessageCount: number;
 }) {
@@ -85,6 +91,14 @@ export function AppHeader({
           <Link href={homeHref} className="inline-flex shrink-0 items-center gap-2 transition-opacity hover:opacity-80">
             <Logo className="h-8 w-auto sm:h-9" priority />
           </Link>
+          {portalLabel ? (
+            <span
+              title={portalName ? `${portalName} portal` : undefined}
+              className="hidden shrink-0 items-center rounded-full border border-forest/25 bg-moss/60 px-2.5 py-1 text-[11.5px] font-medium text-forest sm:inline-flex"
+            >
+              {portalLabel}
+            </span>
+          ) : null}
 
           {/*
             An admin carries nine destinations, so the row has to be allowed to
@@ -161,7 +175,10 @@ export function AppHeader({
                 <div className="border-b border-line px-3 py-2">
                   <p className="truncate text-[13px] font-medium text-ink">{displayName ?? "Your account"}</p>
                   <p className="truncate text-[12px] text-muted">{email}</p>
-                  <p className="mt-1 text-[11px] text-subtle">{roleLabel}</p>
+                  <p className="mt-1 text-[11px] text-subtle">
+                    {roleLabel}
+                    {portalName ? `, ${portalName}` : ""}
+                  </p>
                 </div>
                 <Link href="/profile" className="block rounded-md px-3 py-2 text-[13.5px] text-ink hover:bg-cream">
                   Profile
@@ -193,6 +210,7 @@ export function AppHeader({
 
       {menuOpen ? (
         <div id="app-mobile-nav" className="rb-fade-in border-t border-line bg-white px-4 py-2 lg:hidden">
+          {portalName ? <p className="border-b border-line py-2.5 text-[12.5px] text-muted">{portalName} portal</p> : null}
           <ul className="flex flex-col">
             {nav.map((item) => (
               <li key={item.href}>

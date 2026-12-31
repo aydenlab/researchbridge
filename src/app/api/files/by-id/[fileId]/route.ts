@@ -9,16 +9,18 @@ import {
   researcherProfiles,
   storedFiles,
   studentProfiles,
+  users,
 } from "@/db";
 import { isVerifiedResearcher } from "@/lib/auth/permissions";
 import { getSessionUser, type SessionUser } from "@/lib/auth/session";
 import { log } from "@/lib/log";
 import { storage } from "@/lib/storage";
+import { lazyWebStream, parseByteRange } from "@/lib/storage/range";
 
 export const dynamic = "force-dynamic";
 
 async function isAuthorized(fileId: string, user: SessionUser): Promise<boolean> {
-  const { id: userId, role } = user;
+  const { id: userId, role, institutionId } = user;
   if (role === "admin") return true;
 
   const owned = await db
@@ -40,15 +42,24 @@ async function isAuthorized(fileId: string, user: SessionUser): Promise<boolean>
 
   // A reference letter attached to a referral is meant to be read by whoever is
   // assessing that person, plus the person it is about. It is deliberately not
-  // open to other students: it is somebody's private assessment of a peer.
+  // open to other students: it is somebody's private assessment of a peer. Nor
+  // is it open to researchers at another university, who cannot see the person.
   const referralLetter = await db
-    .select({ subjectId: profileReferrals.subjectId })
+    .select({ subjectId: profileReferrals.subjectId, subjectInstitutionId: users.institutionId })
     .from(profileReferrals)
+    .innerJoin(users, eq(users.id, profileReferrals.subjectId))
     .where(eq(profileReferrals.letterFileId, fileId))
     .limit(1);
   if (referralLetter.length > 0) {
     if (referralLetter[0].subjectId === userId) return true;
-    if (isVerifiedResearcher(user)) return true;
+    if (
+      role === "researcher" &&
+      isVerifiedResearcher(user) &&
+      institutionId !== null &&
+      referralLetter[0].subjectInstitutionId === institutionId
+    ) {
+      return true;
+    }
   }
 
   if (role !== "researcher") return false;
@@ -58,13 +69,8 @@ async function isAuthorized(fileId: string, user: SessionUser): Promise<boolean>
     .from(applicationAnswers)
     .innerJoin(applications, eq(applications.id, applicationAnswers.applicationId))
     .innerJoin(opportunities, eq(opportunities.id, applications.opportunityId))
-    .where(
-      and(
-        eq(applicationAnswers.fileId, fileId),
-        eq(opportunities.researcherId, userId),
-        ne(applications.status, "draft"),
-      ),
-    )
+    // A file on an unsent draft is still the student's own, whoever the position belongs to.
+    .where(and(eq(applicationAnswers.fileId, fileId), eq(opportunities.researcherId, userId), ne(applications.status, "draft")))
     .limit(1);
   if (viaAnswer.length > 0) return true;
 
@@ -76,7 +82,6 @@ async function isAuthorized(fileId: string, user: SessionUser): Promise<boolean>
     .where(
       and(
         eq(opportunities.researcherId, userId),
-        // A draft has not been sent to anyone yet.
         ne(applications.status, "draft"),
         or(
           eq(studentProfiles.resumeFileId, fileId),
@@ -91,7 +96,7 @@ async function isAuthorized(fileId: string, user: SessionUser): Promise<boolean>
   return viaProfile.length > 0;
 }
 
-export async function GET(_request: Request, context: { params: Promise<{ fileId: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ fileId: string }> }) {
   const { fileId } = await context.params;
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Sign in to open this file." }, { status: 401 });
@@ -105,16 +110,35 @@ export async function GET(_request: Request, context: { params: Promise<{ fileId
   const record = rows[0];
   if (!record) return NextResponse.json({ error: "That file could not be found." }, { status: 404 });
 
-  const body = await storage().get(record.storageKey);
-  if (!body) return NextResponse.json({ error: "That file is no longer stored." }, { status: 404 });
+  const object = await storage().open(record.storageKey);
+  if (!object) return NextResponse.json({ error: "That file is no longer stored." }, { status: 404 });
 
-  return new NextResponse(new Uint8Array(body), {
-    headers: {
-      "Content-Type": record.contentType,
-      "Content-Length": String(record.byteSize),
-      "Content-Disposition": `inline; filename="${record.fileName.replace(/"/g, "")}"`,
-      "Cache-Control": "private, no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+  const headers: Record<string, string> = {
+    "Content-Type": record.contentType,
+    "Content-Disposition": `inline; filename="${record.fileName.replace(/"/g, "")}"`,
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Accept-Ranges": "bytes",
+  };
+
+  const range = parseByteRange(request.headers.get("range"), object.size);
+  if (range === "unsatisfiable") {
+    return new NextResponse(null, { status: 416, headers: { ...headers, "Content-Range": `bytes */${object.size}` } });
+  }
+
+  // Streamed, because holding a video in memory per request (and a player makes
+  // many) is what would actually take this process down.
+  const body = (from?: { start: number; end: number }) => lazyWebStream(() => object.read(from));
+
+  if (range) {
+    return new NextResponse(body(range), {
+      status: 206,
+      headers: {
+        ...headers,
+        "Content-Length": String(range.end - range.start + 1),
+        "Content-Range": `bytes ${range.start}-${range.end}/${object.size}`,
+      },
+    });
+  }
+  return new NextResponse(body(), { headers: { ...headers, "Content-Length": String(object.size) } });
 }

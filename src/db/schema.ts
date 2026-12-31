@@ -458,6 +458,41 @@ export const researchExperiences = pgTable(
   (t) => [index("research_experiences_student_idx").on(t.studentId)],
 );
 
+/**
+ * What a student's resume and research history actually show, read by the
+ * platform rather than typed by the student. Matching runs on this instead of
+ * the self-reported skills list, which anyone can pad and strong candidates
+ * often leave short.
+ *
+ * Rebuilt whenever the resume or research experience changes. `source` says
+ * how it was read: by the language model, by the plain-text reader when the
+ * model is unavailable, or from the profile alone when there is no resume.
+ */
+export const studentEvidence = pgTable("student_evidence", {
+  studentId: uuid("student_id")
+    .primaryKey()
+    .references(() => studentProfiles.userId, { onDelete: "cascade" }),
+  resumeFileId: uuid("resume_file_id"),
+  resumeText: text("resume_text"),
+  resumeReadable: boolean("resume_readable").notNull().default(false),
+  skills: jsonb("skills").$type<{ name: string; quote: string | null }[]>().notNull().default([]),
+  researchRoles: jsonb("research_roles")
+    .$type<{ role: string; organization: string | null; quote: string | null }[]>()
+    .notNull()
+    .default([]),
+  researchCount: integer("research_count").notNull().default(0),
+  publications: jsonb("publications").$type<{ citation: string; kind: string }[]>().notNull().default([]),
+  peerReviewedCount: integer("peer_reviewed_count").notNull().default(0),
+  presentationCount: integer("presentation_count").notNull().default(0),
+  summary: text("summary"),
+  source: text("source").notNull().default("profile_only"),
+  analyzerVersion: integer("analyzer_version").notNull().default(0),
+  aiModel: text("ai_model"),
+  aiInputHash: text("ai_input_hash"),
+  aiAttemptedAt: timestamp("ai_attempted_at", { withTimezone: true }),
+  analyzedAt: timestamp("analyzed_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const researcherProfiles = pgTable(
   "researcher_profiles",
   {
@@ -571,6 +606,14 @@ export const opportunities = pgTable(
     academicCreditAvailable: boolean("academic_credit_available").notNull().default(false),
     beginnerFriendly: boolean("beginner_friendly").notNull().default(false),
     priorResearchRequired: boolean("prior_research_required").notNull().default(false),
+    /**
+     * A standing posting from a researcher with no defined project yet: they
+     * want to meet strong students in their area and may recruit from them
+     * later. Matched, applied to, and messaged like any other position; only
+     * the wording around it changes, because there is no start date or
+     * guaranteed place to promise.
+     */
+    futureOpportunity: boolean("future_opportunity").notNull().default(false),
     videoResponseEnabled: boolean("video_response_enabled").notNull().default(false),
     videoPrompt: text("video_prompt"),
     videoMaxSeconds: integer("video_max_seconds").default(60),
@@ -700,6 +743,15 @@ export const applications = pgTable(
     submittedAt: timestamp("submitted_at", { withTimezone: true }),
     withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
     contactedAt: timestamp("contacted_at", { withTimezone: true }),
+    /**
+     * When a researcher accepted this student, and who did it. Set once and kept
+     * if the student later turns the position down or the acceptance is withdrawn,
+     * so "who was ever accepted" stays answerable. `status` says where it stands now.
+     */
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "set null" }),
+    /** The researcher's note to the student, shown on their application. */
+    acceptanceMessage: text("acceptance_message"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

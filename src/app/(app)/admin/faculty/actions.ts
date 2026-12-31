@@ -35,7 +35,7 @@ export async function addFacultyMemberAction(_prev: ActionResult | null, formDat
         researchAreas: text("researchAreas"),
         biography: text("biography"),
       },
-      { source: "admin_form" },
+      { source: "admin_form", institutionId: chosenInstitution(formData) },
     );
     if (!result.ok) return { ok: false, error: result.reason };
 
@@ -84,7 +84,18 @@ export type ImportPreview = {
   outcomes: FacultyRowOutcome[];
   csv: string;
   source: string;
+  institutionId: string | null;
 };
+
+/**
+ * The university an admin filed a list under. Empty means each person is
+ * placed by their own email domain, which is right for a list of university
+ * addresses and wrong for hospital ones, hence the choice.
+ */
+function chosenInstitution(formData: FormData): string | null {
+  const value = String(formData.get("institutionId") ?? "").trim();
+  return /^[0-9a-f-]{36}$/i.test(value) ? value : null;
+}
 
 async function readCsv(formData: FormData): Promise<{ csv: string; source: string } | { error: string }> {
   const source = optionalText(formData, "source") ?? "faculty_list";
@@ -124,7 +135,10 @@ export async function previewFacultyImportAction(
     if (outcomes.length === 0) {
       return { ok: false, error: "No rows with an email address were found. Check that the first line is a header." };
     }
-    return { ok: true, data: { headers, outcomes, csv: read.csv, source: read.source } };
+    return {
+      ok: true,
+      data: { headers, outcomes, csv: read.csv, source: read.source, institutionId: chosenInstitution(formData) },
+    };
   } catch (error) {
     return toActionError(error, "faculty_import_preview_failed");
   }
@@ -137,7 +151,8 @@ export async function applyFacultyImportAction(_prev: ActionResult | null, formD
   if ("error" in read) return { ok: false as const, error: read.error };
 
   try {
-    const result = await applyFacultyImport(read.csv, { source: read.source });
+    const institutionId = chosenInstitution(formData);
+    const result = await applyFacultyImport(read.csv, { source: read.source, institutionId });
 
     await recordAudit({
       actorId: admin.id,
@@ -145,6 +160,7 @@ export async function applyFacultyImportAction(_prev: ActionResult | null, formD
       subjectType: "institution",
       detail: {
         source: read.source,
+        institutionId,
         created: result.created,
         refreshed: result.refreshed,
         rejected: result.rejected,

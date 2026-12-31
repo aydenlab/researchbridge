@@ -58,7 +58,7 @@ describe("security hardening", () => {
   it("keeps students away from researchers nobody has verified", async () => {
     const student = await createStudent();
     const researcher = await createResearcher(false);
-    const sender = { id: researcher.id, role: "researcher" as const };
+    const sender = { id: researcher.id, role: "researcher" as const, institutionId: researcher.institutionId };
     expect((await canMessage({ ...sender, researcherVerification: "pending" }, student.id)).allowed).toBe(false);
     expect((await canMessage({ ...sender, researcherVerification: "verified" }, student.id)).allowed).toBe(true);
   });

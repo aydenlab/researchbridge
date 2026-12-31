@@ -10,19 +10,23 @@ import {
   Clock,
   ExternalLink,
   FileText,
+  Landmark,
   MapPin,
   Target,
   Users,
+  Video,
 } from "lucide-react";
 import { db, opportunities } from "@/db";
 import { Badge, Tag } from "@/components/ui/badge";
 import { Avatar } from "@/components/app/avatar";
 import { OpportunityActions } from "@/components/app/opportunity-actions";
 import { currentUser } from "@/lib/auth/permissions";
+import { inPortal } from "@/lib/institutions";
 import { evaluateDeterministic } from "@/lib/criteria/engine";
 import type { Criterion } from "@/lib/criteria/types";
 import { IMPORTANCE_LABEL } from "@/lib/criteria/weights";
 import { deadlineNote, formatDate, hoursLabel, truncate } from "@/lib/format";
+import { FUTURE_OPPORTUNITY_LABEL, FUTURE_OPPORTUNITY_NOTICE } from "@/lib/future-opportunity";
 import {
   COMPENSATION_LABELS,
   CRITERION_TYPE_LABELS,
@@ -38,6 +42,7 @@ import {
 } from "@/lib/labels";
 import { countApplications, loadOpportunityBySlug, studentOpportunityState } from "@/lib/queries/opportunities";
 import { loadStudentProfile, toApplicantEvidence } from "@/lib/queries/student";
+import { formatVideoLength, splitVideoQuestion, visibleQuestions } from "@/lib/video-links";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -117,10 +122,19 @@ export default async function OpportunityDetailPage({ params }: Params) {
   if (!detail) notFound();
 
   const user = await currentUser();
-  const isStudent = user?.role === "student";
   const isOwner = user?.id === detail.opportunity.researcherId;
+  // Listings are public, but a signed-in account only acts inside its own
+  // university's portal. Someone from another university sees the posting and
+  // is told where it belongs, rather than being offered an apply button that
+  // the server would refuse.
+  const otherPortal = Boolean(user) && !isOwner && !inPortal(user, detail.opportunity.institutionId);
+  const isStudent = user?.role === "student" && !otherPortal;
 
   if (detail.opportunity.status !== "published" && !isOwner && user?.role !== "admin") notFound();
+
+  const { video: videoQuestion, written: writtenQuestions } = splitVideoQuestion(
+    visibleQuestions(detail.questions, detail.opportunity.videoResponseEnabled),
+  );
 
   const [applicationCount, state] = await Promise.all([
     countApplications(detail.opportunity.id),
@@ -170,6 +184,12 @@ export default async function OpportunityDetailPage({ params }: Params) {
               {detail.researcher.firstName} {detail.researcher.lastName}
               {detail.opportunity.department ? `, ${detail.opportunity.department}` : ""}
             </p>
+            {detail.institution ? (
+              <p className="mt-1.5 inline-flex items-center gap-1.5 text-[13.5px] font-medium text-forest">
+                <Landmark className="size-3.5" aria-hidden="true" />
+                {detail.institution.name}
+              </p>
+            ) : null}
 
             <div className="mt-6 border-t border-line pt-6">
               <p className="text-[12px] font-medium text-subtle">About the review</p>
@@ -226,6 +246,8 @@ export default async function OpportunityDetailPage({ params }: Params) {
                 applicationStatus={state.application?.status ?? null}
                 acceptingApplications={detail.opportunity.status === "published"}
                 closedReason="This review is no longer looking for help."
+                institution={detail.institution}
+                otherPortal={otherPortal}
               />
               <p className="mt-4 border-t border-line pt-4 text-[12.5px] leading-5 text-muted">
                 Applying to a review sends your profile and your resume. There are no extra questions, and{" "}
@@ -290,27 +312,40 @@ export default async function OpportunityDetailPage({ params }: Params) {
   const preferredSkills = detail.skills.filter((skill) => skill.requirementLevel === "preferred");
   const notRequiredSkills = detail.skills.filter((skill) => skill.requirementLevel === "not_required");
 
-  const facts = [
-    { Icon: Clock, label: "Time commitment", value: hoursLabel(detail.opportunity.hoursPerWeekMin, detail.opportunity.hoursPerWeekMax) },
-    { Icon: CalendarClock, label: "Expected start", value: formatDate(detail.opportunity.startDate) },
-    {
-      Icon: Target,
-      label: "Duration",
-      // A free-text length sits beside the matchable ones rather than behind
-      // them: a posting can now carry both, and hiding one would misstate it.
-      value:
-        [...detail.durations.map((value) => DURATION_LABELS[value]), detail.opportunity.duration]
-          .filter(Boolean)
-          .join(", ") || "Not specified",
-    },
-    {
-      Icon: MapPin,
-      label: "Location",
-      value: `${labelOr(LOCATION_LABELS, detail.opportunity.locationMode)}${detail.opportunity.location && detail.opportunity.locationMode !== "remote" ? `, ${detail.opportunity.location}` : ""}`,
-    },
-    { Icon: Users, label: "Openings", value: String(detail.opportunity.numberOfOpenings) },
-    { Icon: FileText, label: "Applications received", value: String(applicationCount) },
-  ];
+  // A Future Research Opportunity has no project behind it yet, so every fact
+  // that would describe one says it is still to be agreed instead.
+  const future = detail.opportunity.futureOpportunity;
+
+  const facts = future
+    ? [
+        { Icon: Clock, label: "Time commitment", value: "To be discussed" },
+        { Icon: CalendarClock, label: "Expected start", value: "No fixed start date" },
+        { Icon: Target, label: "Duration", value: "To be agreed" },
+        { Icon: MapPin, label: "Location", value: "To be discussed" },
+        { Icon: Users, label: "Position", value: "Not guaranteed" },
+        { Icon: FileText, label: "Students interested", value: String(applicationCount) },
+      ]
+    : [
+        { Icon: Clock, label: "Time commitment", value: hoursLabel(detail.opportunity.hoursPerWeekMin, detail.opportunity.hoursPerWeekMax) },
+        { Icon: CalendarClock, label: "Expected start", value: formatDate(detail.opportunity.startDate) },
+        {
+          Icon: Target,
+          label: "Duration",
+          // A free-text length sits beside the matchable ones rather than behind
+          // them: a posting can now carry both, and hiding one would misstate it.
+          value:
+            [...detail.durations.map((value) => DURATION_LABELS[value]), detail.opportunity.duration]
+              .filter(Boolean)
+              .join(", ") || "Not specified",
+        },
+        {
+          Icon: MapPin,
+          label: "Location",
+          value: `${labelOr(LOCATION_LABELS, detail.opportunity.locationMode)}${detail.opportunity.location && detail.opportunity.locationMode !== "remote" ? `, ${detail.opportunity.location}` : ""}`,
+        },
+        { Icon: Users, label: "Openings", value: String(detail.opportunity.numberOfOpenings) },
+        { Icon: FileText, label: "Applications received", value: String(applicationCount) },
+      ];
 
   return (
     <div className="mx-auto max-w-[1240px] px-4 py-8 sm:px-6 sm:py-10">
@@ -331,12 +366,23 @@ export default async function OpportunityDetailPage({ params }: Params) {
         <div className="min-w-0">
           <header className="border-b border-line pb-7">
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge tone={paid ? "forest" : "neutral"}>
-                {labelOr(COMPENSATION_LABELS, detail.opportunity.compensationType)}
-              </Badge>
-              {detail.opportunity.beginnerFriendly ? <Badge tone="gold">Accepting beginners</Badge> : null}
-              {detail.opportunity.academicCreditAvailable ? <Badge tone="outline">Academic credit available</Badge> : null}
-              <Badge tone={deadline.urgent ? "warn" : "outline"}>{deadline.text}</Badge>
+              {future ? (
+                <>
+                  <Badge tone="gold">{FUTURE_OPPORTUNITY_LABEL}</Badge>
+                  <Badge tone="outline">No fixed start date</Badge>
+                </>
+              ) : (
+                <>
+                  <Badge tone={paid ? "forest" : "neutral"}>
+                    {labelOr(COMPENSATION_LABELS, detail.opportunity.compensationType)}
+                  </Badge>
+                  {detail.opportunity.beginnerFriendly ? <Badge tone="gold">Accepting beginners</Badge> : null}
+                  {detail.opportunity.academicCreditAvailable ? (
+                    <Badge tone="outline">Academic credit available</Badge>
+                  ) : null}
+                  <Badge tone={deadline.urgent ? "warn" : "outline"}>{deadline.text}</Badge>
+                </>
+              )}
             </div>
 
             <h1 className="mt-4 font-display text-[30px] leading-tight text-ink sm:text-[38px]" style={{ letterSpacing: "-0.7px" }}>
@@ -349,15 +395,28 @@ export default async function OpportunityDetailPage({ params }: Params) {
               {detail.opportunity.department ? ` at ${detail.opportunity.department}` : ""}
               {detail.opportunity.labName ? `, ${detail.opportunity.labName}` : ""}
             </p>
+            {detail.institution ? (
+              <p className="mt-1.5 inline-flex items-center gap-1.5 text-[13.5px] font-medium text-forest">
+                <Landmark className="size-3.5" aria-hidden="true" />
+                {detail.institution.name}
+              </p>
+            ) : null}
 
             <div className="mt-4 flex flex-wrap gap-1.5">
               {detail.fields.map((field) => (
                 <Tag key={field.id}>{field.name}</Tag>
               ))}
-              {detail.durations.map((value) => (
-                <Tag key={value}>{DURATION_LABELS[value]}</Tag>
-              ))}
+              {future
+                ? null
+                : detail.durations.map((value) => <Tag key={value}>{DURATION_LABELS[value]}</Tag>)}
             </div>
+
+            {future ? (
+              <div className="mt-5 rounded-[10px] border border-[#e6d7ae] bg-gold-soft px-4 py-3.5">
+                <p className="text-[13.5px] font-medium text-ink">Not a specific opening</p>
+                <p className="mt-1 text-[13.5px] leading-6 text-muted">{FUTURE_OPPORTUNITY_NOTICE}</p>
+              </div>
+            ) : null}
           </header>
 
           <div className="pt-7">
@@ -500,7 +559,9 @@ export default async function OpportunityDetailPage({ params }: Params) {
             <Section title="Compensation" eyebrow="Terms">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={paid ? "forest" : "neutral"}>
-                  {labelOr(COMPENSATION_LABELS, detail.opportunity.compensationType)}
+                  {future && detail.opportunity.compensationType === "other"
+                    ? "To be agreed"
+                    : labelOr(COMPENSATION_LABELS, detail.opportunity.compensationType)}
                 </Badge>
                 {detail.opportunity.academicCreditAvailable ? <Badge tone="outline">Academic credit available</Badge> : null}
               </div>
@@ -548,9 +609,11 @@ export default async function OpportunityDetailPage({ params }: Params) {
             ) : null}
 
             <Section title="Application requirements" eyebrow="What you will be asked">
-              {detail.questions.length === 0 ? (
+              {writtenQuestions.length === 0 ? (
                 <p className="text-[14.5px] leading-7 text-muted">
-                  This position asks only for your ResearchBridge profile. There are no additional questions.
+                  {videoQuestion
+                    ? "Your ResearchBridge profile is included automatically. There are no written questions."
+                    : "This position asks only for your ResearchBridge profile. There are no additional questions."}
                 </p>
               ) : (
                 <>
@@ -558,7 +621,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
                     Your ResearchBridge profile is included automatically. In addition, this researcher asks for:
                   </p>
                   <ol className="mt-3 flex flex-col gap-2">
-                    {detail.questions.map((question, index) => (
+                    {writtenQuestions.map((question, index) => (
                       <li key={question.id} className="rounded-[10px] border border-line bg-white px-4 py-3">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <p className="text-[14.5px] leading-6 text-ink">
@@ -582,12 +645,25 @@ export default async function OpportunityDetailPage({ params }: Params) {
                   </ol>
                 </>
               )}
-              {detail.opportunity.videoResponseEnabled ? (
-                <p className="mt-4 rounded-[10px] border border-[#e6d7ae] bg-gold-soft px-4 py-3 text-[13.5px] leading-6 text-warn">
-                  This researcher has enabled a short video response for this position, up to{" "}
-                  {detail.opportunity.videoMaxSeconds ?? 60} seconds. You are told before the recording step begins, and
-                  nothing about your appearance is analyzed.
-                </p>
+              {videoQuestion ? (
+                <div className="mt-4 rounded-[10px] border border-[#e6d7ae] bg-gold-soft px-4 py-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="inline-flex items-center gap-2 text-[14px] font-medium text-ink">
+                      <Video className="size-4 text-warn" aria-hidden="true" />
+                      A short video, up to {formatVideoLength(detail.opportunity.videoMaxSeconds)}
+                    </p>
+                    <Badge tone={videoQuestion.required ? "clay" : "outline"}>
+                      {videoQuestion.required ? "Required" : "Optional"}
+                    </Badge>
+                  </div>
+                  <blockquote className="mt-2 border-l-2 border-[#e6d7ae] pl-3 text-[14px] leading-6 text-ink">
+                    {videoQuestion.prompt}
+                  </blockquote>
+                  <p className="mt-2 text-[13px] leading-6 text-warn">
+                    Upload a video file with your application, or paste a Loom or unlisted YouTube link. Nothing about
+                    your appearance or voice is analyzed.
+                  </p>
+                </div>
               ) : null}
             </Section>
 
@@ -648,6 +724,9 @@ export default async function OpportunityDetailPage({ params }: Params) {
               applicationId={state.application?.id ?? null}
               applicationStatus={state.application?.status ?? null}
               acceptingApplications={accepting}
+              applyLabel={future ? "Express interest" : undefined}
+              institution={detail.institution}
+              otherPortal={otherPortal}
               closedReason={
                 pastDeadline
                   ? "The application deadline for this position has passed."
@@ -670,8 +749,10 @@ export default async function OpportunityDetailPage({ params }: Params) {
             <div className="mt-4 flex items-start gap-2 border-t border-line pt-4">
               <Building2 className="mt-0.5 size-3.5 shrink-0 text-subtle" aria-hidden="true" />
               <p className="text-[12.5px] leading-5 text-muted">
-                Application deadline {formatDate(detail.opportunity.deadline)}. Posted{" "}
-                {formatDate(detail.opportunity.publishedAt)}.
+                {future && !detail.opportunity.deadline
+                  ? "No deadline. Open until the researcher closes it."
+                  : `Application deadline ${formatDate(detail.opportunity.deadline)}.`}{" "}
+                Posted {formatDate(detail.opportunity.publishedAt)}.
               </p>
             </div>
           </div>

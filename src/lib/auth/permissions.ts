@@ -22,8 +22,23 @@ export async function requireUser(): Promise<SessionUser> {
   return user;
 }
 
+/**
+ * Every student and researcher works inside one university's portal. Most
+ * accounts get theirs from their email domain at sign in; an address the
+ * platform does not recognise, such as a hospital email, chooses it once
+ * before anything else. Admins are not tied to a university.
+ */
+export function needsInstitution(user: SessionUser): boolean {
+  return user.role !== "admin" && !user.institutionId;
+}
+
+export function requireInstitutionChosen(user: SessionUser): void {
+  if (needsInstitution(user)) redirect("/onboarding/university");
+}
+
 export async function requireOnboardedUser(): Promise<SessionUser> {
   const user = await requireUser();
+  requireInstitutionChosen(user);
   if (!user.role) redirect("/onboarding");
   if (!user.onboardingCompletedAt) {
     redirect(user.role === "researcher" ? "/onboarding/researcher" : "/onboarding/student");
@@ -33,6 +48,7 @@ export async function requireOnboardedUser(): Promise<SessionUser> {
 
 export async function requireStudent(): Promise<SessionUser> {
   const user = await requireUser();
+  requireInstitutionChosen(user);
   if (user.role !== "student") {
     if (!user.role) redirect("/onboarding");
     deny(user, "require_student");
@@ -43,6 +59,7 @@ export async function requireStudent(): Promise<SessionUser> {
 
 export async function requireResearcher(): Promise<SessionUser> {
   const user = await requireUser();
+  requireInstitutionChosen(user);
   if (user.role !== "researcher") {
     if (!user.role) redirect("/onboarding");
     deny(user, "require_researcher");
@@ -59,6 +76,7 @@ export async function requireResearcher(): Promise<SessionUser> {
 export async function requireRoleOrAdmin(role: "student" | "researcher"): Promise<SessionUser> {
   const user = await requireUser();
   if (user.role === "admin") return user;
+  requireInstitutionChosen(user);
   if (user.role !== role) {
     if (!user.role) redirect("/onboarding");
     deny(user, `require_${role}`);

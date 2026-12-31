@@ -26,7 +26,7 @@ export async function referStudentAction(_prev: ActionResult | null, formData: F
     if (subjectId === user.id) return { ok: false as const, error: "You cannot refer yourself." };
 
     const subjectRows = await db
-      .select({ id: users.id, role: users.role })
+      .select({ id: users.id, role: users.role, institutionId: users.institutionId })
       .from(users)
       .where(eq(users.id, subjectId))
       .limit(1);
