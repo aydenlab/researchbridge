@@ -80,6 +80,7 @@ The seed creates two portals, a fictional Example University standing in for the
 | `EMAIL_PROVIDER` | No | `console` (default), `resend`, or `smtp`. |
 | `EMAIL_FROM` | No | From address on transactional email. |
 | `EMAIL_API_KEY` | No | Provider key when `EMAIL_PROVIDER=resend`. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No | Google OAuth client. When both are set, an owner in `ADMIN_EMAILS` can connect a Gmail account at `/admin/system` and email is sent through it, with `EMAIL_PROVIDER` as the backup. Add `<APP_URL>/api/admin/email/google/callback` as a redirect URI on the client. Changing `SESSION_SECRET` means connecting again. |
 | `FILE_STORAGE_PROVIDER` | No | `local` (default) or `s3`. |
 | `FILE_STORAGE_BUCKET` | No | Bucket name for object storage. |
 | `FILE_STORAGE_PUBLIC_URL` | No | Public base URL for object storage. |

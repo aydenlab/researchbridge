@@ -43,3 +43,13 @@ export function ButtonLink({
 }: CommonProps & { href: string } & Omit<React.ComponentProps<typeof Link>, "href" | "className">) {
   return <Link href={href} className={cn(base, variants[variant], sizes[size], className)} {...props} />;
 }
+
+/** For addresses that leave the app, such as a route that redirects to Google. */
+export function ButtonAnchor({
+  variant = "primary",
+  size = "md",
+  className,
+  ...props
+}: CommonProps & { href: string } & Omit<React.ComponentProps<"a">, "href" | "className">) {
+  return <a className={cn(base, variants[variant], sizes[size], className)} {...props} />;
+}

@@ -141,6 +141,13 @@
       "when": 1798679267272,
       "tag": "0019_applicant_email_batching",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798682227768,
+      "tag": "0020_gmail_sending",
+      "breakpoints": true
     }
   ]
 }
