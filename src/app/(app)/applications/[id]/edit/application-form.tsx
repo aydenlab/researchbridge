@@ -244,7 +244,7 @@ export function ApplicationForm({
               const key = `q_${question.id}`;
               const answer = answers[question.id];
               const maxLength = maxLengthOf(question.config);
-              const label = `${String(index + 1).padStart(2, "0")}. ${question.prompt}`;
+              const label = `${index + 1}. ${question.prompt}`;
 
               if (question.type === "yes_no") {
                 return (

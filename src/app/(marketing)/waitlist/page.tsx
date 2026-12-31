@@ -22,7 +22,6 @@ export default function WaitlistPage() {
   return (
     <>
       <PageHero
-        eyebrow="Student pilot"
         title="Join the student waitlist."
         lede="The first ResearchBridge cohort will run in health and life sciences. Joining takes under a minute and does not create an account."
         gradient="gradient-hero"

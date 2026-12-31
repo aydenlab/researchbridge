@@ -30,7 +30,6 @@ export default function ResearcherInterestPage() {
   return (
     <>
       <PageHero
-        eyebrow="Researcher interest"
         title="Recruit students for your project."
         lede="Tell us what you work on and what kind of help you need. Someone from the team will follow up before the September 2026 cohort."
         gradient="gradient-slate"

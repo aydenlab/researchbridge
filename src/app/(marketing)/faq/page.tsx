@@ -14,7 +14,6 @@ export default function FaqPage() {
   return (
     <>
       <PageHero
-        eyebrow="Common questions"
         title="Questions students and researchers ask first."
         gradient="gradient-sand"
       />

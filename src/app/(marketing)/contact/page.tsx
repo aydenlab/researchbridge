@@ -18,7 +18,6 @@ export default function ContactPage() {
   return (
     <>
       <PageHero
-        eyebrow="Contact"
         title="Talk to the team."
         lede="One address reaches everyone working on ResearchBridge."
         gradient="gradient-slate"

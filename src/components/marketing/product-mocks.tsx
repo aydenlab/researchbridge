@@ -89,7 +89,7 @@ export function PipelineMock() {
         </p>
         <span
           aria-hidden="true"
-          className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ink text-white"
+          className="flex size-5 shrink-0 items-center justify-center rounded-full bg-action text-white"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-3">
             <path d="m5 12 7-7 7 7" />

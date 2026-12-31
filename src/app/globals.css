@@ -18,6 +18,9 @@
   --color-forest-deep: #123028;
   --color-forest-light: #2f7a5c;
   --color-moss: #eaf1ec;
+  /* Buttons and selected tabs. White on it is 5.5 to 1. */
+  --color-action: #2a7657;
+  --color-action-deep: #1f5c44;
   --color-gold: #b08c33;
   --color-gold-soft: #f4ecd7;
   --color-clay: #b0553a;
@@ -218,4 +221,34 @@ body {
 
 .font-mono {
   font-variant-numeric: tabular-nums;
+}
+
+/* The native arrow is switched off for styling, so draw one or a select reads as a text box. */
+select.appearance-none {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%236d726c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
+  background-position: right 12px center;
+  background-repeat: no-repeat;
+}
+
+/* iOS Safari zooms the page into any field with text under 16px and does not zoom back out. */
+@media (max-width: 1023px) and (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+@layer base {
+  /* A grid child refuses to shrink below its widest content by default, which
+     pushed whole pages wider than a phone. */
+  .grid > * {
+    min-width: 0;
+  }
+
+  /* Visually hidden labels are absolutely positioned, so without this they
+     escape a scrolling table and widen the page behind it. */
+  .overflow-x-auto {
+    position: relative;
+  }
 }

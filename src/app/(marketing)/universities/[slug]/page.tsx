@@ -5,7 +5,6 @@ import { ArrowRight } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { ContentSection, PageHero, Prose } from "@/components/marketing/page-hero";
 import { Reveal } from "@/components/marketing/reveal";
-import { INDEPENDENCE_NOTE } from "@/components/marketing/universities";
 import { deadlineNote } from "@/lib/format";
 import { loadPortalInstitution } from "@/lib/institutions";
 import { COMPENSATION_LABELS, labelOr } from "@/lib/labels";
@@ -42,7 +41,6 @@ export default async function UniversityPage({ params }: Params) {
   return (
     <>
       <PageHero
-        eyebrow={university.location ? `${university.location}` : "University portal"}
         title={`Research at ${university.name}.`}
         lede={`The ${shortName} portal lists research positions open to ${shortName} students, posted by ${shortName} researchers. Sign up with your ${primary ?? "university"} address to join it.`}
         gradient="gradient-slate"
@@ -62,7 +60,6 @@ export default async function UniversityPage({ params }: Params) {
       </PageHero>
 
       <ContentSection
-        eyebrow="Recruiting now"
         title={
           total === 0
             ? `No positions are open at ${shortName} yet.`
@@ -111,7 +108,7 @@ export default async function UniversityPage({ params }: Params) {
         </div>
       </ContentSection>
 
-      <ContentSection eyebrow="Joining the portal" title="Who can sign up.">
+      <ContentSection title="Who can sign up.">
         <div className="grid gap-5 md:grid-cols-2">
           <Reveal>
             <div className="h-full rounded-[12px] border border-line bg-white p-6">
@@ -148,7 +145,6 @@ export default async function UniversityPage({ params }: Params) {
             </div>
           </Reveal>
         </div>
-        <p className="mt-6 text-[12.5px] leading-5 text-subtle">{INDEPENDENCE_NOTE}</p>
       </ContentSection>
     </>
   );

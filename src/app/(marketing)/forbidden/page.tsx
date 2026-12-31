@@ -39,7 +39,7 @@ export default async function ForbiddenPage() {
       <div className="mt-8 flex flex-wrap gap-3">
         <Link
           href={home}
-          className="inline-flex h-10 items-center rounded-full bg-ink px-5 text-sm font-medium text-white transition-transform hover:scale-[1.03]"
+          className="inline-flex h-10 items-center rounded-full bg-action px-5 text-sm font-medium text-white transition-transform hover:scale-[1.03]"
         >
           {user ? "Back to your home page" : "Go to the homepage"}
         </Link>

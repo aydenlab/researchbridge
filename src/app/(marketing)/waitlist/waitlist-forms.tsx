@@ -35,7 +35,7 @@ function Success({ message, kind }: { message: string; kind: "student" | "resear
           <div className="mt-5 flex flex-wrap gap-3">
             <Link
               href="/opportunities"
-              className="inline-flex h-10 items-center rounded-full bg-ink px-5 text-sm font-medium text-white transition-transform hover:scale-[1.03]"
+              className="inline-flex h-10 items-center rounded-full bg-action px-5 text-sm font-medium text-white transition-transform hover:scale-[1.03]"
             >
               See what is open now
             </Link>

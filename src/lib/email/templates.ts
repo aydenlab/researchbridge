@@ -88,7 +88,7 @@ export async function sendApplicationAccepted(input: {
   });
 }
 
-export async function sendResearcherContact(to: string, projectTitle: string, researcherName: string, researcherEmail: string, message: string) {
+export async function sendResearcherContact(to: string, projectTitle: string, researcherName: string, researcherEmail: string, message: string, applicationId: string) {
   return sendEmail({
     to,
     replyTo: researcherEmail,
@@ -98,7 +98,9 @@ export async function sendResearcherContact(to: string, projectTitle: string, re
       "",
       message,
       "",
-      `You can reply to this email to reach ${researcherEmail}.`,
+      `What to do next: reply to this email with a few times you are free. Your reply goes to ${researcherEmail}. This is not a final decision yet.`,
+      "",
+      `See where your application stands at ${env.APP_URL}/applications/${applicationId}.`,
       "",
       SIGNATURE,
     ].join("\n"),

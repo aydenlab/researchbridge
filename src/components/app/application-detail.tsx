@@ -95,7 +95,7 @@ export function ApplicationDetail({
               return (
                 <li key={question.id} className="border-t border-line pt-4 first:border-t-0 first:pt-0">
                   <p className="text-[14px] leading-6 text-ink">
-                    <span className="mr-2 font-mono text-[12px] text-subtle">{String(position + 1).padStart(2, "0")}</span>
+                    <span className="mr-2 font-mono text-[12px] text-subtle">{position + 1}</span>
                     {question.prompt}
                   </p>
                   <p className="mt-1 pl-8 text-[11.5px] text-subtle">

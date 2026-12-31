@@ -114,7 +114,7 @@ export function StepActions({
       <button
         type="submit"
         disabled={pending}
-        className="inline-flex h-10 items-center justify-center rounded-full bg-ink px-5 text-sm font-medium text-white transition-transform hover:scale-[1.03] hover:bg-ink/85 disabled:pointer-events-none disabled:opacity-50"
+        className="inline-flex h-10 items-center justify-center rounded-full bg-action px-5 text-sm font-medium text-white transition-transform hover:scale-[1.03] hover:bg-action-deep disabled:pointer-events-none disabled:opacity-50"
       >
         {pending ? "Saving" : submitLabel}
       </button>

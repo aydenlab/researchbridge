@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContentSection, PageHero, Prose } from "@/components/marketing/page-hero";
 import { Reveal } from "@/components/marketing/reveal";
-import { INDEPENDENCE_NOTE, UniversityCards } from "@/components/marketing/universities";
+import { UniversityCards } from "@/components/marketing/universities";
 import { listPortalInstitutions } from "@/lib/institutions";
 
 // Lists the universities open on the platform, read live from the database.
@@ -36,13 +36,12 @@ export default async function UniversitiesPage() {
   return (
     <>
       <PageHero
-        eyebrow="Universities"
         title="Find research at your university."
         lede="Each university on ResearchBridge has its own portal: its open positions, its researchers, and its students. Choose yours to get started."
         gradient="gradient-meadow"
       />
 
-      <ContentSection eyebrow="Open now" title={universities.length === 1 ? "One university is open." : `${universities.length} universities are open.`}>
+      <ContentSection title={universities.length === 1 ? "One university is open." : `${universities.length} universities are open.`}>
         {universities.length > 0 ? (
           <UniversityCards universities={universities} />
         ) : (
@@ -50,10 +49,9 @@ export default async function UniversitiesPage() {
             No university is open for sign up right now. Write to hello@myresearchbridge.com to hear when yours is.
           </p>
         )}
-        <p className="mt-6 text-[12.5px] leading-5 text-subtle">{INDEPENDENCE_NOTE}</p>
       </ContentSection>
 
-      <ContentSection eyebrow="How the portals work" title="Separate portals, one way of working.">
+      <ContentSection title="Separate portals, one way of working.">
         <div className="border-t border-line">
           {HOW.map((item, index) => (
             <Reveal key={item.title} delay={index * 60}>
@@ -66,7 +64,7 @@ export default async function UniversitiesPage() {
         </div>
       </ContentSection>
 
-      <ContentSection eyebrow="Not listed yet" title="Want ResearchBridge at your university?">
+      <ContentSection title="Want ResearchBridge at your university?">
         <Reveal>
           <Prose>
             <p>
