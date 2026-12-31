@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { db, emailVerificationCodes, institutionEmailDomains, institutions } from "@/db";
 import { env } from "@/lib/env";
 import { AppError, RateLimitError } from "@/lib/errors";
@@ -92,22 +92,33 @@ export async function consumeVerificationCode(email: string, code: string): Prom
     throw new RateLimitError("That code has been entered incorrectly too many times. Request a new code.");
   }
 
+  // Count the attempt before checking it, in one statement. Reading the count and
+  // writing it back later let parallel guesses all pass on the same stale value.
+  const counted = await db
+    .update(emailVerificationCodes)
+    .set({ attemptCount: sql`${emailVerificationCodes.attemptCount} + 1` })
+    .where(and(eq(emailVerificationCodes.id, record.id), lt(emailVerificationCodes.attemptCount, MAX_ATTEMPTS)))
+    .returning({ id: emailVerificationCodes.id });
+  if (counted.length === 0) {
+    throw new RateLimitError("That code has been entered incorrectly too many times. Request a new code.");
+  }
+
   const provided = hashCode(normalized, code.trim());
   const expected = record.codeHash;
   const matches =
     provided.length === expected.length && crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
 
   if (!matches) {
-    await db
-      .update(emailVerificationCodes)
-      .set({ attemptCount: record.attemptCount + 1 })
-      .where(eq(emailVerificationCodes.id, record.id));
     log.warn("verification_code_mismatch", { email: normalized });
     return false;
   }
 
-  await db.update(emailVerificationCodes).set({ usedAt: new Date() }).where(eq(emailVerificationCodes.id, record.id));
-  return true;
+  const used = await db
+    .update(emailVerificationCodes)
+    .set({ usedAt: new Date() })
+    .where(and(eq(emailVerificationCodes.id, record.id), isNull(emailVerificationCodes.usedAt)))
+    .returning({ id: emailVerificationCodes.id });
+  return used.length > 0;
 }
 
 export function assertVerifiableEmail(email: string) {

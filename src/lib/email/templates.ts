@@ -32,15 +32,18 @@ export async function sendApplicationReceived(to: string, projectTitle: string, 
   });
 }
 
-export async function sendNewApplicantNotice(to: string, projectTitle: string, count: number) {
+export async function sendApplicantBatchNotice(to: string, count: number, latestTitle: string) {
   return sendEmail({
     to,
-    subject: `New application for ${projectTitle}`,
+    subject: count === 1 ? `New application for ${latestTitle}` : `${count} new applications on ResearchBridge`,
     text: [
-      `A student has applied to "${projectTitle}".`,
-      `That position now has ${count} submitted ${count === 1 ? "application" : "applications"}.`,
+      count === 1
+        ? `A student has applied to "${latestTitle}".`
+        : `You have ${count} new applications. The latest is for "${latestTitle}".`,
       "",
-      `Review applicants at ${env.APP_URL}/researcher/opportunities.`,
+      `Review them at ${env.APP_URL}/researcher/applicants.`,
+      "",
+      `Change how often we send this at ${env.APP_URL}/profile#email-settings.`,
       "",
       SIGNATURE,
     ].join("\n"),
@@ -226,9 +229,8 @@ export async function sendProfileReferenceRequest(input: {
 }
 
 /**
- * The one recurring email a researcher gets. Everything else on the platform is
- * a reply to something they did, so this is deliberately a single weekly roll-up
- * rather than a message per applicant.
+ * The weekly roll-up. It covers whatever the batched applicant emails have not,
+ * and is the only applicant email for a researcher who has turned those off.
  */
 export async function sendWeeklyApplicantDigest(input: {
   to: string;
@@ -256,7 +258,7 @@ export async function sendWeeklyApplicantDigest(input: {
       "",
       `Review them at ${env.APP_URL}/researcher/applicants.`,
       "",
-      "This is the only recurring email we send you. Everything else is triggered by something you did.",
+      `Choose how often we email you about new applications at ${env.APP_URL}/profile#email-settings.`,
       "",
       SIGNATURE,
     ].join("\n"),

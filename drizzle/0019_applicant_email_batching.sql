@@ -1,0 +1,2 @@
+ALTER TABLE "researcher_profiles" ADD COLUMN "applicant_email_every" integer DEFAULT 10 NOT NULL;--> statement-breakpoint
+ALTER TABLE "researcher_profiles" ADD COLUMN "applicants_since_email" integer DEFAULT 0 NOT NULL;

@@ -11,19 +11,16 @@ import {
   studentProfiles,
   users,
 } from "@/db";
-import { getSessionUser } from "@/lib/auth/session";
+import { isVerifiedResearcher } from "@/lib/auth/permissions";
+import { getSessionUser, type SessionUser } from "@/lib/auth/session";
 import { log } from "@/lib/log";
 import { storage } from "@/lib/storage";
 import { lazyWebStream, parseByteRange } from "@/lib/storage/range";
 
 export const dynamic = "force-dynamic";
 
-async function isAuthorized(
-  fileId: string,
-  userId: string,
-  role: string | null,
-  institutionId: string | null,
-): Promise<boolean> {
+async function isAuthorized(fileId: string, user: SessionUser): Promise<boolean> {
+  const { id: userId, role, institutionId } = user;
   if (role === "admin") return true;
 
   const owned = await db
@@ -55,7 +52,12 @@ async function isAuthorized(
     .limit(1);
   if (referralLetter.length > 0) {
     if (referralLetter[0].subjectId === userId) return true;
-    if (role === "researcher" && institutionId !== null && referralLetter[0].subjectInstitutionId === institutionId) {
+    if (
+      role === "researcher" &&
+      isVerifiedResearcher(user) &&
+      institutionId !== null &&
+      referralLetter[0].subjectInstitutionId === institutionId
+    ) {
       return true;
     }
   }
@@ -99,7 +101,7 @@ export async function GET(request: Request, context: { params: Promise<{ fileId:
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Sign in to open this file." }, { status: 401 });
 
-  if (!(await isAuthorized(fileId, user.id, user.role, user.institutionId))) {
+  if (!(await isAuthorized(fileId, user))) {
     log.warn("authorization_denied", { action: "download_file", userId: user.id, fileId });
     return NextResponse.json({ error: "You do not have access to this file." }, { status: 403 });
   }

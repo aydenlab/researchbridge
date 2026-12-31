@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "./brand";
+import { FooterWordmark } from "./footer-wordmark";
 
 const COLUMNS = [
   {
@@ -38,10 +39,6 @@ export function SiteFooter() {
         <div className="grid gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
           <div className="max-w-xs">
             <Logo className="h-9 w-auto" />
-            <p className="mt-3 text-[13px] leading-6 text-muted">
-              Open research positions at your university, in one place, with applications written for the specific
-              project.
-            </p>
             <p className="mt-4 text-[13px] text-muted">
               <a href="mailto:hello@myresearchbridge.com" className="underline decoration-line-strong underline-offset-4 hover:text-ink">
                 hello@myresearchbridge.com
@@ -65,8 +62,7 @@ export function SiteFooter() {
           ))}
         </div>
 
-        <div className="mt-12 flex flex-col gap-4 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[12.5px] text-subtle">Copyright 2026 ResearchBridge. Built for university research recruiting.</p>
+        <div className="mt-12 border-t border-line pt-6">
           <ul className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <li>
               <Link href="/terms" className="text-[12.5px] text-muted underline decoration-line-strong underline-offset-4 hover:text-ink">
@@ -86,6 +82,7 @@ export function SiteFooter() {
           </ul>
         </div>
       </div>
+      <FooterWordmark />
     </footer>
   );
 }

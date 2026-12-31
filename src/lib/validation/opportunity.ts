@@ -252,7 +252,9 @@ export const questionInputSchema = z.object({
 export const paperStepSchema = z.object({
   materialTitle: optionalText(300),
   materialAuthors: optionalText(300),
-  materialUrl: optionalText(500),
+  materialUrl: optionalText(500).refine((value) => value === null || /^https?:\/\/\S+$/i.test(value), {
+    message: "Enter a full web address starting with http or https.",
+  }),
   materialDoi: optionalText(120),
   materialAbstract: optionalText(3000),
   materialContext: optionalText(1200),

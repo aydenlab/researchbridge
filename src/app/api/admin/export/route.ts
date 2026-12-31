@@ -12,6 +12,7 @@ import {
   waitlistEntries,
 } from "@/db";
 import { getSessionUser } from "@/lib/auth/session";
+import { toCsv } from "@/lib/csv";
 import { recordAudit } from "@/lib/events";
 import { log } from "@/lib/log";
 import { adminAcceptances } from "@/lib/queries/admin";
@@ -20,20 +21,6 @@ export const dynamic = "force-dynamic";
 
 const DATASETS = ["waitlist", "researchers", "opportunities", "applications", "acceptances", "placements", "users"] as const;
 type Dataset = (typeof DATASETS)[number];
-
-function csvCell(value: unknown): string {
-  if (value === null || value === undefined) return "";
-  const raw = value instanceof Date ? value.toISOString() : String(value);
-  // Names and titles are typed by users, and a spreadsheet runs a cell opening with
-  // one of these as a formula when an admin opens the export.
-  const text = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-  if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
-  return text;
-}
-
-function toCsv(headers: string[], rows: unknown[][]): string {
-  return [headers.join(","), ...rows.map((row) => row.map(csvCell).join(","))].join("\r\n");
-}
 
 async function buildDataset(dataset: Dataset): Promise<{ headers: string[]; rows: unknown[][] }> {
   if (dataset === "waitlist") {

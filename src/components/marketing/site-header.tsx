@@ -25,40 +25,39 @@ export function SiteHeader({ signedIn = false, homeHref = "/dashboard" }: { sign
   }, [pathname]);
 
   return (
-    <header className="sticky top-0 z-50">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-white/75 backdrop-blur-md" />
-      <div className="flex w-full items-center justify-between px-4 py-2.5 sm:px-6">
-        <div className="flex min-w-0 items-center gap-4">
-          <Wordmark />
-        </div>
+    <header className="sticky top-0 z-50 px-3 py-3 sm:px-6">
+      <div className="mx-auto flex w-full max-w-[1180px] items-center justify-between gap-4 rounded-full border border-line-strong bg-cream/95 py-1.5 pl-4 pr-2 shadow-[0_1px_8px_rgba(20,32,26,0.05)] backdrop-blur-md lg:grid lg:grid-cols-[1fr_auto_1fr]">
+        <Wordmark />
 
-        <nav aria-label="Primary" className="flex items-center gap-2.5 sm:gap-6">
+        <nav aria-label="Primary" className="hidden items-center gap-7 lg:flex">
           {LINKS.map((link) => (
             <Link
               key={link.href}
               href={link.href}
+              aria-current={pathname.startsWith(link.href) ? "page" : undefined}
               className={cn(
-                "hidden text-[13px] font-medium tracking-[0.14px] transition-opacity hover:opacity-70 sm:inline-flex sm:text-sm",
-                pathname.startsWith(link.href) ? "text-ink underline decoration-line-strong underline-offset-[6px]" : "text-ink",
+                "whitespace-nowrap text-[13.5px] font-medium transition-colors hover:text-forest",
+                pathname.startsWith(link.href) ? "text-forest" : "text-ink/80",
               )}
             >
               {link.label}
             </Link>
           ))}
+        </nav>
 
+        <div className="flex items-center justify-end gap-2">
           {signedIn ? (
-            <ButtonLink href={homeHref} size="sm" className="tracking-[0.14px]">
+            <ButtonLink href={homeHref} className="bg-forest! hover:bg-forest-deep!">
               Open ResearchBridge
             </ButtonLink>
           ) : (
             <>
-              <Link
-                href="/signin"
-                className="hidden text-[13px] font-medium tracking-[0.14px] transition-opacity hover:opacity-70 sm:inline-flex sm:text-sm"
-              >
-                Sign In
-              </Link>
-              <ButtonLink href="/signup" size="sm" className="tracking-[0.14px]">
+              <span className="hidden sm:inline-flex">
+                <ButtonLink href="/signin" variant="outline">
+                  Sign In
+                </ButtonLink>
+              </span>
+              <ButtonLink href="/signup" className="bg-forest! hover:bg-forest-deep!">
                 Sign Up
               </ButtonLink>
             </>
@@ -69,16 +68,16 @@ export function SiteHeader({ signedIn = false, homeHref = "/dashboard" }: { sign
             onClick={() => setOpen((value) => !value)}
             aria-expanded={open}
             aria-controls="mobile-nav"
-            className="inline-flex size-8 items-center justify-center rounded-full border border-line-strong bg-white text-ink sm:hidden"
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-white text-ink lg:hidden"
           >
             {open ? <X className="size-4" /> : <Menu className="size-4" />}
             <span className="sr-only">{open ? "Close menu" : "Open menu"}</span>
           </button>
-        </nav>
+        </div>
       </div>
 
       {open ? (
-        <div id="mobile-nav" className="rb-fade-in border-y border-line bg-white px-4 py-3 sm:hidden">
+        <div id="mobile-nav" className="rb-fade-in mx-auto mt-2 max-w-[1180px] rounded-[20px] border border-line-strong bg-white px-5 py-2 lg:hidden">
           <ul className="flex flex-col">
             {LINKS.map((link) => (
               <li key={link.href}>
@@ -88,7 +87,7 @@ export function SiteHeader({ signedIn = false, homeHref = "/dashboard" }: { sign
               </li>
             ))}
             {!signedIn ? (
-              <li>
+              <li className="sm:hidden">
                 <Link href="/signin" className="block py-2.5 text-[15px] text-ink">
                   Sign In
                 </Link>

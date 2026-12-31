@@ -2,6 +2,9 @@ export type PersonRole = "student" | "researcher" | "admin" | null;
 
 export type Viewable = { id: string; role: PersonRole; institutionId: string | null };
 
+/** The person looking. A session carries the verification status with it. */
+export type Viewer = Viewable & { researcherVerification?: string | null };
+
 /**
  * Who a signed-in account is allowed to browse.
  *
@@ -11,6 +14,9 @@ export type Viewable = { id: string; role: PersonRole; institutionId: string | n
  * rather than only on the directory pages, keeps the follow graph and the inbox
  * pointed across the divide instead of drifting into a peer feed.
  *
+ * A researcher sees students only once verified. The role is self-declared at
+ * sign up, so until then it is a claim and not a reason to be shown anybody.
+ *
  * Each university is its own portal, so the other side has to be at the same
  * university as well. A Western student never sees a McMaster researcher, and
  * the follow, referral, and message paths all run through this check.
@@ -18,12 +24,19 @@ export type Viewable = { id: string; role: PersonRole; institutionId: string | n
  * Admins see everyone, because moderating requires it, and everyone can see an
  * admin so a message from support is never a conversation with a blank.
  */
-export function canViewPerson(viewer: Viewable, target: Viewable): boolean {
+export function canViewPerson(viewer: Viewer, target: Viewable): boolean {
   if (viewer.id === target.id) return true;
   if (viewer.role === "admin") return true;
   if (!viewer.role || !target.role) return false;
   if (viewer.role === target.role) return false;
   if (target.role === "admin") return true;
+  if (
+    viewer.role === "researcher" &&
+    viewer.researcherVerification !== undefined &&
+    viewer.researcherVerification !== "verified"
+  ) {
+    return false;
+  }
   return sameInstitution(viewer.institutionId, target.institutionId);
 }
 

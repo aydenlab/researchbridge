@@ -172,6 +172,10 @@ Notes:
 
 ---
 
+### How often researchers are emailed about applicants
+
+By default a researcher is emailed after every 10 new applications, counted across all of their positions. They can change that to every 1, 5, or 25, or to the weekly summary only, under Email notifications on `/profile`. A batch that never fills is still covered by the weekly digest, and every application appears in their notifications immediately.
+
 ### The weekly digest schedules itself
 
 There is nothing to configure. From Monday 13:00 UTC each week the app checks, on its own health check, whether that week has been sent, and sends it if not.
