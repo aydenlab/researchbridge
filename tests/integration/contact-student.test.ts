@@ -6,6 +6,7 @@ import { createApplication, createOpportunity, createResearcher, createStudent }
 
 let signedIn: SessionUser | null = null;
 const sent: { to: string; text: string; replyTo?: string }[] = [];
+let delivers = true;
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth/permissions", async (original) => ({
@@ -16,6 +17,7 @@ vi.mock("@/lib/email/providers", () => ({
   resolveProvider: () => ({
     name: "test",
     send: async (message: { to: string; text: string; replyTo?: string }) => {
+      if (!delivers) return { ok: false, error: "refused" };
       sent.push(message);
       return { ok: true };
     },
@@ -49,6 +51,16 @@ async function reload(id: string) {
 describe("contacting a student", () => {
   beforeEach(() => {
     sent.length = 0;
+    delivers = true;
+  });
+
+  it("tells the researcher when the email did not go through", async () => {
+    const { student, application } = await setup("under_review");
+    delivers = false;
+    const result = await contactStudentAction(null, form({ applicationId: application.id, message: "Hello" }));
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining(student.email) });
+    const inbox = await db.select().from(directMessages).where(eq(directMessages.recipientId, student.id));
+    expect(inbox).toHaveLength(1);
   });
 
   it("emails the student what to do and leaves the message in their inbox", async () => {
