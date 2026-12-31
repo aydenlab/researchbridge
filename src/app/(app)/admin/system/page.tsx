@@ -15,6 +15,8 @@ import { env } from "@/lib/env";
 import { allFlags } from "@/lib/flags";
 import { formatShortDate } from "@/lib/format";
 import { WAITLIST_STATUS_LABELS, labelOr } from "@/lib/labels";
+import { announcementStates } from "@/lib/notifications/announcements";
+import { AnnouncementsPanel } from "./announcements-panel";
 import { FlagToggle } from "./flag-toggle";
 import { SendingPanel } from "./sending-panel";
 
@@ -55,6 +57,7 @@ export default async function AdminSystemPage({ searchParams }: { searchParams: 
   ]);
 
   const stats = aiStats[0];
+  const groupEmails = canManageSending(user) ? await announcementStates() : [];
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6 sm:py-10">
@@ -89,6 +92,14 @@ export default async function AdminSystemPage({ searchParams }: { searchParams: 
               }}
             />
           </AdminPanel>
+          <div id="announcements" className="mt-6 scroll-mt-24">
+            <AdminPanel
+              title="Announcements"
+              description="One email per student, sent one at a time on weekdays from 8 am to 6 pm Eastern."
+            >
+              <AnnouncementsPanel items={groupEmails} connected={Boolean(gmail)} />
+            </AdminPanel>
+          </div>
         </div>
       ) : null}
 

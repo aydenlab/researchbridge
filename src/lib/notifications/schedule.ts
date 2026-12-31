@@ -1,5 +1,6 @@
 import { env } from "@/lib/env";
 import { log } from "@/lib/log";
+import { sendNextAnnouncement } from "./announcements";
 import { runWeeklyDigest } from "./digest";
 import { sendPostingAlerts } from "./posting-alerts";
 
@@ -31,6 +32,9 @@ const FIRST_CHECK_DELAY_MS = 60 * 1000;
 let lastCheckedAt = 0;
 let running = false;
 let timer: ReturnType<typeof setInterval> | null = null;
+/** Announcements keep their own spacing in the database; this only has to ask often enough. */
+const ANNOUNCEMENT_INTERVAL_MS = 60 * 1000;
+let announcementTimer: ReturnType<typeof setInterval> | null = null;
 
 /** The moment this week's digest becomes due, in UTC. */
 export function dueAt(now: Date): Date {
@@ -114,6 +118,11 @@ export function startDigestScheduler(): void {
   // Never hold the process open on shutdown for the sake of a digest.
   timer.unref?.();
 
+  announcementTimer = setInterval(() => {
+    void sendNextAnnouncement().catch((error) => log.error("announcement_tick_failed", { error: String(error) }));
+  }, ANNOUNCEMENT_INTERVAL_MS);
+  announcementTimer.unref?.();
+
   const first = setTimeout(tick, FIRST_CHECK_DELAY_MS);
   first.unref?.();
 
@@ -122,5 +131,7 @@ export function startDigestScheduler(): void {
 
 export function stopDigestSchedulerForTests() {
   if (timer) clearInterval(timer);
+  if (announcementTimer) clearInterval(announcementTimer);
   timer = null;
+  announcementTimer = null;
 }
