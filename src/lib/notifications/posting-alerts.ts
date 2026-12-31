@@ -3,6 +3,7 @@ import { and, eq, gte, inArray, isNull, lte, max, or } from "drizzle-orm";
 import { db, institutions, notifications, opportunities, researcherProfiles, studentProfiles, users } from "@/db";
 import { sendNewPositions } from "@/lib/email";
 import { env } from "@/lib/env";
+import { localDay } from "@/lib/format";
 import { log } from "@/lib/log";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -62,7 +63,7 @@ export async function sendPostingAlerts(options: { now?: Date; pauseMs?: number 
           isNull(opportunities.studentsAlertedAt),
           lte(opportunities.publishedAt, new Date(now.getTime() - SETTLE_MS)),
           gte(opportunities.publishedAt, new Date(now.getTime() - MAX_AGE_MS)),
-          or(isNull(opportunities.deadline), gte(opportunities.deadline, now.toISOString().slice(0, 10))),
+          or(isNull(opportunities.deadline), gte(opportunities.deadline, localDay(now))),
         ),
       )
       .returning({ id: opportunities.id });

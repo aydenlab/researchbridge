@@ -352,3 +352,71 @@ export async function sendNewMessage(input: { to: string; senderName: string; se
     ].join("\n"),
   });
 }
+
+export async function sendPositionClosed(to: string, projectTitle: string, applicationId: string) {
+  return sendEmail({
+    to,
+    subject: `Closed to new applications: ${projectTitle}`,
+    text: [
+      `"${projectTitle}" is no longer taking new applications.`,
+      "",
+      "Your application is still with the researcher. This is not a decision on it, and we will email you if its status changes.",
+      "",
+      `See where it stands at ${env.APP_URL}/applications/${applicationId}.`,
+      "",
+      SIGNATURE,
+    ].join("\n"),
+  });
+}
+
+export async function sendApplicantWithdrew(input: {
+  to: string;
+  studentName: string;
+  projectTitle: string;
+  opportunityId: string;
+}) {
+  return sendEmail({
+    to: input.to,
+    subject: `${input.studentName} withdrew from ${input.projectTitle}`,
+    text: [
+      `${input.studentName} has withdrawn their application to "${input.projectTitle}", so they are no longer available for it.`,
+      "",
+      `See your other applicants at ${env.APP_URL}/researcher/opportunities/${input.opportunityId}/applicants.`,
+      "",
+      SIGNATURE,
+    ].join("\n"),
+  });
+}
+
+export async function sendListingApproved(to: string, projectTitle: string, slug: string) {
+  return sendEmail({
+    to,
+    subject: `Your position is live: ${projectTitle}`,
+    text: [
+      `"${projectTitle}" has been approved. Students can see it and apply.`,
+      "",
+      `View it at ${env.APP_URL}/opportunities/${slug}.`,
+      "",
+      SIGNATURE,
+    ].join("\n"),
+  });
+}
+
+export async function sendResearcherReviewed(input: { to: string; name: string; rejected: boolean; notes: string | null }) {
+  return sendEmail({
+    to: input.to,
+    subject: input.rejected ? "Your ResearchBridge researcher account" : "A question about your ResearchBridge account",
+    text: [
+      input.rejected
+        ? `${input.name}, we were not able to approve your researcher account.`
+        : `${input.name}, we need a little more information before we can approve your researcher account.`,
+      ...(input.notes ? ["", input.notes] : []),
+      "",
+      input.rejected
+        ? "If you believe this is a mistake, reply to this email and we will look again."
+        : "Reply to this email with your answer.",
+      "",
+      SIGNATURE,
+    ].join("\n"),
+  });
+}

@@ -14,6 +14,7 @@ import {
   opportunities,
   opportunityQuestions,
   studentProfiles,
+  users,
 } from "@/db";
 import { requireStudent } from "@/lib/auth/permissions";
 import { optionalText, toActionError } from "@/lib/action-utils";
@@ -24,8 +25,9 @@ import type { ActionResult } from "@/lib/errors";
 import { recordAudit, recordEvent } from "@/lib/events";
 import { inPortal, OTHER_UNIVERSITY_MESSAGE } from "@/lib/institutions";
 import { COURSE_TYPE_ORDER, PAID_COMPENSATION, type CourseTypeOption } from "@/lib/labels";
+import { deadlinePassed } from "@/lib/format";
 import { log } from "@/lib/log";
-import { sendApplicationReceived } from "@/lib/email";
+import { sendApplicantWithdrew, sendApplicationReceived } from "@/lib/email";
 import { countApplicantTowardsEmail } from "@/lib/notifications/applicant-batch";
 import { loadApplication, loadCriteria, persistCriterionResults } from "@/lib/queries/applications";
 import { loadStudentProfile, toApplicantEvidence } from "@/lib/queries/student";
@@ -235,7 +237,7 @@ export async function submitApplicationAction(_prev: ActionResult | null, formDa
   if (bundle.opportunity.status !== "published") {
     return { ok: false as const, error: "This position is no longer accepting applications." };
   }
-  if (bundle.opportunity.deadline && new Date(`${bundle.opportunity.deadline}T23:59:59Z`).getTime() < Date.now()) {
+  if (deadlinePassed(bundle.opportunity.deadline)) {
     return { ok: false as const, error: "The application deadline for this position has passed." };
   }
 
@@ -318,11 +320,14 @@ export async function submitApplicationAction(_prev: ActionResult | null, formDa
 
     const courseType = readCourseType(formData);
 
-    await db.transaction(async (tx) => {
-      await tx
+    const moved = await db.transaction(async (tx) => {
+      const updated = await tx
         .update(applications)
         .set({ status: "submitted", courseType, submittedAt, updatedAt: submittedAt })
-        .where(and(eq(applications.id, applicationId), eq(applications.status, "draft")));
+        .where(and(eq(applications.id, applicationId), eq(applications.status, "draft")))
+        .returning({ id: applications.id });
+      // A double click or a second tab must not submit, or email, twice.
+      if (updated.length === 0) return false;
 
       await tx.insert(applicationStatusHistory).values({
         applicationId,
@@ -346,7 +351,9 @@ export async function submitApplicationAction(_prev: ActionResult | null, formDa
         body: `${bundle.opportunity.title} has a new applicant.`,
         link: `/researcher/opportunities/${bundle.opportunity.id}/applicants`,
       });
+      return true;
     });
+    if (!moved) return { ok: false as const, error: "This application has already been submitted." };
 
     await recordEvent({
       name: "application_submitted",
@@ -460,6 +467,22 @@ export async function withdrawApplicationAction(_prev: ActionResult | null, form
       subjectType: "application",
       subjectId: applicationId,
     });
+
+    // Only once the researcher has made plans around this student. Earlier
+    // withdrawals are on the site and are not worth an email.
+    if (["researcher_contacted", "interview", "accepted"].includes(bundle.application.status)) {
+      const [researcher] = await db
+        .select({ email: users.email })
+        .from(users)
+        .where(eq(users.id, bundle.opportunity.researcherId))
+        .limit(1);
+      await sendApplicantWithdrew({
+        to: researcher.email,
+        studentName: `${bundle.student.firstName} ${bundle.student.lastName}`,
+        projectTitle: bundle.opportunity.title,
+        opportunityId: bundle.opportunity.id,
+      }).catch((error) => log.error("withdrawal_email_failed", { applicationId, error: String(error) }));
+    }
     revalidatePath("/applications");
     return { ok: true as const, data: undefined, message: "Application withdrawn" };
   } catch (caught) {

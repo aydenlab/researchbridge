@@ -34,7 +34,9 @@ const STATUS_TONE = {
 
 export default async function ResearcherOpportunitiesPage() {
   const user = await requireResearcher();
-  if (user.researcherVerification !== "verified") redirect("/researcher/pending");
+  const verified = user.researcherVerification === "verified";
+  // An account still being checked can see what it has submitted.
+  if (user.researcherVerification === "rejected") redirect("/researcher/pending");
 
   const rows = await researcherOpportunities(user.id);
 
@@ -45,9 +47,11 @@ export default async function ResearcherOpportunitiesPage() {
         lede="Research positions and reviews you control. Closing or unpublishing keeps every application and its history intact."
         actions={
           <>
-            <ButtonLink href="/researcher/reviews/new" variant="outline">
-              Post a review
-            </ButtonLink>
+            {verified ? (
+              <ButtonLink href="/researcher/reviews/new" variant="outline">
+                Post a review
+              </ButtonLink>
+            ) : null}
             <ButtonLink href="/researcher/opportunities/new">Post a position</ButtonLink>
           </>
         }
@@ -59,8 +63,8 @@ export default async function ResearcherOpportunitiesPage() {
           body="A research position takes about ten minutes: the project, what matters for it, and the questions students answer. A review takes under two."
           actionHref="/researcher/opportunities/new"
           actionLabel="Post a position"
-          secondaryHref="/researcher/reviews/new"
-          secondaryLabel="Post a review"
+          secondaryHref={verified ? "/researcher/reviews/new" : undefined}
+          secondaryLabel={verified ? "Post a review" : undefined}
         />
       ) : (
         <ul className="flex flex-col gap-4">
@@ -95,7 +99,9 @@ export default async function ResearcherOpportunitiesPage() {
                           {row.title}
                         </Link>
                       ) : (
-                        <Link href={`/researcher/opportunities/${row.id}/applicants`} className="hover:underline">
+                        <Link
+                          href={verified ? `/researcher/opportunities/${row.id}/applicants` : `/opportunities/${row.slug}`}
+                          className="hover:underline">
                           {row.title}
                         </Link>
                       )}
@@ -142,9 +148,11 @@ export default async function ResearcherOpportunitiesPage() {
                       </ButtonLink>
                     ) : (
                       <>
-                        <ButtonLink href={`/researcher/opportunities/${row.id}/applicants`} size="sm">
-                          Review applicants
-                        </ButtonLink>
+                        {verified ? (
+                          <ButtonLink href={`/researcher/opportunities/${row.id}/applicants`} size="sm">
+                            Review applicants
+                          </ButtonLink>
+                        ) : null}
                         <ButtonLink href={editHref} size="sm" variant="outline">
                           Edit listing
                         </ButtonLink>

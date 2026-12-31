@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { OnboardingShell, type Step } from "@/components/app/onboarding-shell";
 import { Badge, Tag } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
-import { requireResearcher, canManageOpportunity } from "@/lib/auth/permissions";
+import { isVerifiedResearcher, requireResearcher, canManageOpportunity } from "@/lib/auth/permissions";
 import { IMPORTANCE_LABEL } from "@/lib/criteria/weights";
 import { isEnabled } from "@/lib/flags";
 import { deadlineNote, formatDate, hoursLabel } from "@/lib/format";
@@ -66,7 +66,7 @@ export default async function EditOpportunityPage({
 
   const detail = await loadOpportunityDetail(id);
   if (!detail) notFound();
-  const reviewRequired = await isEnabled("OPPORTUNITY_REVIEW_REQUIRED");
+  const reviewRequired = (await isEnabled("OPPORTUNITY_REVIEW_REQUIRED")) || !isVerifiedResearcher(user);
   if (detail.opportunity.status === "archived") redirect("/researcher/opportunities");
 
   const { step: stepParam } = await searchParams;

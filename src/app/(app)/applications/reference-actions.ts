@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { applicationReferences, applications, db, opportunities, studentProfiles } from "@/db";
 import { requireStudent } from "@/lib/auth/permissions";
+import { isTerminal } from "@/lib/application-status";
 import { sendReferenceRequest } from "@/lib/email";
 import { recordAudit } from "@/lib/events";
 import type { ActionResult } from "@/lib/errors";
@@ -57,8 +58,8 @@ export async function addReferenceAction(_prev: ActionResult | null, formData: F
     if (!application || application.studentId !== user.id) {
       return { ok: false as const, error: "That application could not be found." };
     }
-    if (application.status === "withdrawn") {
-      return { ok: false as const, error: "This application has been withdrawn." };
+    if (isTerminal(application.status)) {
+      return { ok: false as const, error: "This application is closed, so a reference can no longer be added." };
     }
 
     if (refereeEmail === user.email.trim().toLowerCase()) {

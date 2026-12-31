@@ -35,7 +35,8 @@ import {
   FUTURE_WEIGHTS,
 } from "@/lib/future-opportunity";
 import { recordAudit, recordEvent } from "@/lib/events";
-import { slugify } from "@/lib/format";
+import { deadlinePassed, slugify } from "@/lib/format";
+import { notifyPositionClosed } from "@/lib/notifications/position-closed";
 import { PROJECT_OUTCOME_LABELS } from "@/lib/labels";
 import { log } from "@/lib/log";
 import { isEnabled } from "@/lib/flags";
@@ -824,17 +825,25 @@ export async function saveVideoStepAction(_prev: ActionResult | null, formData: 
 export async function publishOpportunityAction(_prev: ActionResult | null, formData: FormData) {
   const opportunityId = String(formData.get("opportunityId") ?? "");
   let queued = false;
+  let verified = false;
   if (!checkboxValue(formData, "confirm")) {
     return { ok: false as const, error: "Confirm that the listing is accurate before publishing." };
   }
 
   try {
     const { user, opportunity } = await requireManagedOpportunity(opportunityId);
-    if (!isVerifiedResearcher(user)) return { ok: false as const, error: UNVERIFIED_RESEARCHER_MESSAGE };
+    verified = isVerifiedResearcher(user);
+    const alreadyLive = opportunity.status === "published";
+    // An account still being checked can submit for review, as on the one-page
+    // form. One that was turned down cannot, nor can either change a live listing.
+    if (!verified && (alreadyLive || user.researcherVerification === "rejected")) {
+      return { ok: false as const, error: UNVERIFIED_RESEARCHER_MESSAGE };
+    }
 
     const problems: string[] = [];
     if (!opportunity.title || opportunity.title === "Untitled research position") problems.push("a project title");
-    if (!opportunity.deadline) problems.push("an application deadline");
+    if (!opportunity.deadline && !opportunity.futureOpportunity) problems.push("an application deadline");
+    if (!alreadyLive && deadlinePassed(opportunity.deadline)) problems.push("a deadline that has not passed");
     if (!opportunity.department) problems.push("a department");
 
     const [{ durationCount }] = await db
@@ -852,8 +861,7 @@ export async function publishOpportunityAction(_prev: ActionResult | null, formD
 
     // With moderation on, submitting queues the listing rather than publishing
     // it. The researcher is done either way; only visibility differs.
-    const reviewRequired = await isEnabled("OPPORTUNITY_REVIEW_REQUIRED");
-    const alreadyLive = opportunity.status === "published";
+    const reviewRequired = (await isEnabled("OPPORTUNITY_REVIEW_REQUIRED")) || !verified;
     const nextStatus = reviewRequired && !alreadyLive ? "pending_review" : "published";
 
     queued = nextStatus === "pending_review";
@@ -891,6 +899,8 @@ export async function publishOpportunityAction(_prev: ActionResult | null, formD
     return toActionError(error, "publish_opportunity_failed");
   }
 
+  // The applicants page is for verified accounts only.
+  if (!verified) redirect("/researcher/opportunities");
   redirect(`/researcher/opportunities/${opportunityId}/applicants?${queued ? "queued" : "published"}=1`);
 }
 
@@ -908,6 +918,19 @@ export async function changeOpportunityStatusAction(_prev: ActionResult | null, 
     // putting it back in front of students needs the account to be verified.
     if (target === "published" && !isVerifiedResearcher(user)) {
       return { ok: false as const, error: UNVERIFIED_RESEARCHER_MESSAGE };
+    }
+
+    if (target === "published") {
+      // Going live for the first time has its own checks and, when it is on, a review.
+      if (!["closed", "unpublished", "published"].includes(opportunity.status)) {
+        return { ok: false as const, error: "Open the listing and publish it from its last step." };
+      }
+      if (deadlinePassed(opportunity.deadline)) {
+        return {
+          ok: false as const,
+          error: "The deadline has passed, so students could not apply. Choose Edit listing, set a new deadline, then publish.",
+        };
+      }
     }
 
     if (target === "archived") {
@@ -943,24 +966,7 @@ export async function changeOpportunityStatusAction(_prev: ActionResult | null, 
       detail: { previousStatus: opportunity.status },
     });
 
-    if (target === "closed") {
-      const openApplications = await db
-        .select({ id: applications.id, studentId: applications.studentId })
-        .from(applications)
-        .where(and(eq(applications.opportunityId, opportunity.id), sql`${applications.status} in ('submitted','under_review','shortlisted')`));
-
-      if (openApplications.length > 0) {
-        await db.insert(notifications).values(
-          openApplications.map((application) => ({
-            userId: application.studentId,
-            type: "opportunity_closed",
-            title: "A position you applied to has closed",
-            body: `${opportunity.title} is no longer accepting applications.`,
-            link: `/applications/${application.id}`,
-          })),
-        );
-      }
-    }
+    if (target === "closed" && opportunity.status !== "closed") await notifyPositionClosed(opportunity.id, opportunity.title);
 
     revalidatePath("/researcher/opportunities");
     revalidatePath("/opportunities");

@@ -1,3 +1,4 @@
+import { localDay } from "@/lib/format";
 import { and, asc, desc, eq, exists, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm";
 import {
   applications,
@@ -191,7 +192,7 @@ function baseConditions(filters: OpportunityFilters): SQL[] {
   if (filters.beginnerOnly) conditions.push(eq(opportunities.beginnerFriendly, true));
   if (filters.noPriorResearch) conditions.push(eq(opportunities.priorResearchRequired, false));
   if (filters.openOnly) {
-    const clause = or(isNull(opportunities.deadline), gte(opportunities.deadline, new Date().toISOString().slice(0, 10)));
+    const clause = or(isNull(opportunities.deadline), gte(opportunities.deadline, localDay()));
     if (clause) conditions.push(clause);
   }
   if (filters.researcherTypes?.length) {
