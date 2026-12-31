@@ -48,45 +48,38 @@ export default function HowItWorksPage() {
   return (
     <>
       <PageHero
-        eyebrow="How it works"
         title="One profile, real openings, and an application written for the project."
         lede="Criteria vary by position. There is no universal student ranking on ResearchBridge."
         gradient="gradient-slate"
       />
 
-      <ContentSection eyebrow="Students" title="Five steps from profile to a conversation.">
+      <ContentSection title="Five steps from profile to a conversation.">
         <ol className="border-t border-line">
           {STUDENT_STEPS.map((item, index) => (
             <Reveal key={item.title} delay={index * 55} as="li">
-              <div className="grid grid-cols-[48px_1fr] gap-4 border-b border-line py-6 sm:grid-cols-[64px_1fr] sm:gap-8">
-                <span className="font-mono text-[13px] text-subtle">{String(index + 1).padStart(2, "0")}</span>
-                <div>
-                  <p className="font-display text-[19px] text-ink">{item.title}</p>
-                  <p className="mt-1.5 rb-measure text-[14.5px] leading-7 text-muted">{item.body}</p>
-                </div>
+              <div className="border-b border-line py-6">
+                <p className="font-display text-[19px] text-ink">{item.title}</p>
+                <p className="mt-1.5 rb-measure text-[14.5px] leading-7 text-muted">{item.body}</p>
               </div>
             </Reveal>
           ))}
         </ol>
       </ContentSection>
 
-      <ContentSection eyebrow="Researchers" title="Seven steps from a project to a placement.">
+      <ContentSection title="Seven steps from a project to a placement.">
         <ol className="border-t border-line">
           {RESEARCHER_STEPS.map((item, index) => (
             <Reveal key={item.title} delay={index * 45} as="li">
-              <div className="grid grid-cols-[48px_1fr] gap-4 border-b border-line py-6 sm:grid-cols-[64px_1fr] sm:gap-8">
-                <span className="font-mono text-[13px] text-subtle">{String(index + 1).padStart(2, "0")}</span>
-                <div>
-                  <p className="font-display text-[19px] text-ink">{item.title}</p>
-                  <p className="mt-1.5 rb-measure text-[14.5px] leading-7 text-muted">{item.body}</p>
-                </div>
+              <div className="border-b border-line py-6">
+                <p className="font-display text-[19px] text-ink">{item.title}</p>
+                <p className="mt-1.5 rb-measure text-[14.5px] leading-7 text-muted">{item.body}</p>
               </div>
             </Reveal>
           ))}
         </ol>
       </ContentSection>
 
-      <ContentSection eyebrow="Evaluation" title="What a researcher actually sees.">
+      <ContentSection title="What a researcher actually sees.">
         <div className="grid items-start gap-10 lg:grid-cols-[1fr_1fr] lg:gap-16">
           <Reveal>
             <Prose>

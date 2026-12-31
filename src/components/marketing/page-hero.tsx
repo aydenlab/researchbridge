@@ -1,13 +1,11 @@
 import { cn } from "@/components/ui/cn";
 
 export function PageHero({
-  eyebrow,
   title,
   lede,
   gradient = "gradient-meadow",
   children,
 }: {
-  eyebrow: string;
   title: string;
   lede?: string;
   gradient?: "gradient-hero" | "gradient-meadow" | "gradient-sand" | "gradient-slate" | "gradient-ink";
@@ -21,14 +19,6 @@ export function PageHero({
         style={{ backgroundImage: `url(/${gradient}.webp)`, backgroundSize: "150% 150%" }}
       >
         <div className="mx-auto max-w-3xl">
-          <p
-            className={cn(
-              "mb-5 text-[12px] font-medium",
-              onSand ? "text-ink/60" : "text-white/75",
-            )}
-          >
-            {eyebrow}
-          </p>
           <h1
             className={cn("font-display text-3xl sm:text-4xl md:text-5xl", onSand ? "text-ink" : "text-white")}
             style={{
@@ -59,12 +49,10 @@ export function Prose({ children, className }: { children: React.ReactNode; clas
 }
 
 export function ContentSection({
-  eyebrow,
   title,
   children,
   className,
 }: {
-  eyebrow?: string;
   title?: string;
   children: React.ReactNode;
   className?: string;
@@ -72,7 +60,6 @@ export function ContentSection({
   return (
     <section className={cn("px-5 py-14 sm:px-6 sm:py-20", className)}>
       <div className="mx-auto max-w-5xl">
-        {eyebrow ? <p className="mb-5 text-[13px] font-medium tracking-[0.14px] text-subtle">{eyebrow}</p> : null}
         {title ? (
           <h2
             className="mb-8 max-w-3xl font-display text-3xl text-ink sm:text-4xl"

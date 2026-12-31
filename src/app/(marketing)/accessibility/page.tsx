@@ -15,7 +15,6 @@ export default function AccessibilityPage() {
   return (
     <>
       <PageHero
-        eyebrow="Accessibility"
         title="Usable by everyone applying to research."
         lede="What ResearchBridge does today, what is not finished, and how to tell us when something blocks you."
         gradient="gradient-sand"

@@ -20,7 +20,7 @@ export function Hero({ badge = "Currently piloting at one university" }: { badge
   return (
     <section className="relative px-4 pb-0 pt-2 sm:px-6">
       <div
-        className="rb-drift relative flex min-h-[calc(100vh-60px)] flex-col overflow-hidden rounded-t-3xl"
+        className="rb-drift relative flex min-h-[calc(100svh-80px)] flex-col overflow-hidden rounded-t-3xl"
         style={{
           backgroundImage: "url(/gradient-hero.webp)",
           backgroundSize: "115% 115%",
@@ -45,7 +45,7 @@ export function Hero({ badge = "Currently piloting at one university" }: { badge
               className="mb-4 font-display text-3xl text-white sm:text-4xl md:text-5xl lg:text-[64px]"
               style={{ fontWeight: 400, lineHeight: 1.12, letterSpacing: "-0.8px", textShadow: "0 2px 20px rgba(0,0,0,0.15)" }}
             >
-              Looking for research on <RotatingPhrase phrases={PHRASES} />?
+              Looking for research on <RotatingPhrase phrases={PHRASES} suffix="?" />
             </h1>
 
             <p

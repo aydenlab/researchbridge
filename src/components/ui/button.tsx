@@ -8,7 +8,7 @@ const base =
   "inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-medium transition-[transform,background-color,color,border-color] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-ink text-white hover:bg-ink/85 hover:scale-[1.03]",
+  primary: "bg-action text-white hover:bg-action-deep hover:scale-[1.03]",
   secondary: "bg-cream text-ink border border-line-strong hover:bg-line/60",
   outline: "border border-line-strong bg-white text-ink hover:border-ink/40 hover:bg-shell",
   ghost: "text-ink hover:bg-cream",

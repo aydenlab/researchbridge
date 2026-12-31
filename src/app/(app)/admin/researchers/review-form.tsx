@@ -8,7 +8,7 @@ import type { ActionResult } from "@/lib/errors";
 import { reviewResearcherAction } from "../actions";
 
 const DECISIONS = [
-  { value: "verified", label: "Approve", tone: "bg-ink text-white hover:bg-ink/85" },
+  { value: "verified", label: "Approve", tone: "bg-action text-white hover:bg-action-deep" },
   { value: "needs_review", label: "Request clarification", tone: "border border-line-strong bg-white text-ink hover:bg-shell" },
   { value: "rejected", label: "Reject", tone: "border border-[#e2c4c0] bg-white text-bad hover:bg-[#fbf2f1]" },
 ];

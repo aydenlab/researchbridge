@@ -15,7 +15,7 @@ function StatusButton({ label, value, tone }: { label: string; value: string; to
       value={value}
       disabled={pending}
       className={cn(
-        "inline-flex h-7 items-center rounded-full px-3 text-[12px] transition-colors disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex h-9 sm:h-7 items-center rounded-full px-3 text-[12px] transition-colors disabled:pointer-events-none disabled:opacity-50",
         tone,
       )}
     >
@@ -60,7 +60,7 @@ function RoleButton({ label, value, tone }: { label: string; value: string; tone
       value={value}
       disabled={pending}
       className={cn(
-        "inline-flex h-7 items-center rounded-full px-3 text-[12px] transition-colors disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex h-9 sm:h-7 items-center rounded-full px-3 text-[12px] transition-colors disabled:pointer-events-none disabled:opacity-50",
         tone,
       )}
     >
@@ -100,7 +100,7 @@ function MoveButton() {
     <button
       type="submit"
       disabled={pending}
-      className="inline-flex h-7 items-center rounded-full border border-line-strong bg-white px-3 text-[12px] text-ink transition-colors hover:bg-shell disabled:pointer-events-none disabled:opacity-50"
+      className="inline-flex h-9 sm:h-7 items-center rounded-full border border-line-strong bg-white px-3 text-[12px] text-ink transition-colors hover:bg-shell disabled:pointer-events-none disabled:opacity-50"
     >
       {pending ? "Moving" : "Move"}
     </button>
@@ -130,7 +130,7 @@ export function InstitutionControls({
           id={`institution-${userId}`}
           name="institutionId"
           defaultValue={institutionId ?? ""}
-          className="h-7 max-w-[150px] rounded-full border border-line-strong bg-white px-2.5 text-[12px] text-ink"
+          className="h-9 sm:h-7 max-w-[150px] rounded-full border border-line-strong bg-white px-2.5 text-[12px] text-ink"
         >
           <option value="">No university</option>
           {universities.map((university) => (

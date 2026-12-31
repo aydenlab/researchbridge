@@ -94,7 +94,7 @@ export function TokenField({
                 <button
                   type="button"
                   onClick={() => setValues(values.filter((item) => item !== value))}
-                  className="inline-flex size-4 items-center justify-center rounded-full text-muted transition-colors hover:bg-line hover:text-ink"
+                  className="relative after:absolute after:-inset-2.5 after:content-[''] inline-flex size-4 items-center justify-center rounded-full text-muted transition-colors hover:bg-line hover:text-ink"
                 >
                   <X className="size-3" aria-hidden="true" />
                   <span className="sr-only">Remove {value}</span>

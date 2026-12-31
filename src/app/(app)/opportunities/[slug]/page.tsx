@@ -626,7 +626,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <p className="text-[14.5px] leading-6 text-ink">
                             <span className="mr-2 font-mono text-[12px] text-subtle">
-                              {String(index + 1).padStart(2, "0")}
+                              {index + 1}
                             </span>
                             {question.prompt}
                           </p>

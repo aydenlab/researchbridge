@@ -11,7 +11,24 @@ function openLabel(university: PortalInstitution): string {
 }
 
 /**
- * One card per university portal. Everything on it comes from the
+ * Official logos, unaltered, keyed by email domain. The heights differ so the
+ * two marks look the same size, since one is stacked and one is a single line.
+ */
+const LOGOS: Record<string, { src: string; width: number; height: number }> = {
+  "mcmaster.ca": { src: "/universities/mcmaster.svg", width: 106, height: 56 },
+  "uwo.ca": { src: "/universities/western.svg", width: 176, height: 42 },
+};
+
+/** The name follows as text, so the logo is decorative to a screen reader. */
+function UniversityLogo({ university }: { university: PortalInstitution }) {
+  const logo = university.domains.map((domain) => LOGOS[domain]).find(Boolean);
+  if (!logo) return <Landmark className="size-8 text-forest" strokeWidth={1.4} aria-hidden="true" />;
+  // eslint-disable-next-line @next/next/no-img-element -- an SVG gains nothing from the image optimizer
+  return <img src={logo.src} width={logo.width} height={logo.height} alt="" />;
+}
+
+/**
+ * One card per university portal. Everything but the logo comes from the
  * institutions table, so a university an admin adds appears here without a
  * code change.
  */
@@ -21,22 +38,18 @@ export function UniversityCards({ universities }: { universities: PortalInstitut
       {universities.map((university, index) => (
         <Reveal key={university.id} delay={index * 70}>
           <article className="flex h-full flex-col rounded-2xl border border-line bg-white p-6 sm:p-7">
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <p className="inline-flex items-center gap-2 text-[12px] font-medium text-subtle">
-                  <Landmark className="size-3.5 text-forest" aria-hidden="true" />
-                  {university.location ?? "University portal"}
-                </p>
-                <h3
-                  className="mt-3 font-display text-[26px] text-ink sm:text-[28px]"
-                  style={{ fontWeight: 400, lineHeight: 1.1, letterSpacing: "-0.5px" }}
-                >
-                  <Link href={`/universities/${university.slug}`} className="hover:text-forest">
-                    {university.name}
-                  </Link>
-                </h3>
-              </div>
+            <div className="flex h-14 items-center">
+              <UniversityLogo university={university} />
             </div>
+            <h3
+              className="mt-6 font-display text-[26px] text-ink sm:text-[28px]"
+              style={{ fontWeight: 400, lineHeight: 1.1, letterSpacing: "-0.5px" }}
+            >
+              <Link href={`/universities/${university.slug}`} className="hover:text-forest">
+                {university.name}
+              </Link>
+            </h3>
+            {university.location ? <p className="mt-1.5 text-[13.5px] text-muted">{university.location}</p> : null}
 
             <dl className="mt-5 divide-y divide-line border-y border-line text-[13.5px]">
               <div className="flex items-baseline justify-between gap-3 py-2.5">
@@ -73,5 +86,3 @@ export function UniversityCards({ universities }: { universities: PortalInstitut
   );
 }
 
-export const INDEPENDENCE_NOTE =
-  "ResearchBridge is an independent product. A university listed here means its students and researchers can sign up with their university email. It is not a partnership with, or an endorsement by, that university.";

@@ -39,7 +39,6 @@ export default async function AboutPage() {
   return (
     <>
       <PageHero
-        eyebrow="About"
         title="Research positions should be findable."
         lede="ResearchBridge is a platform that connects students with research opportunities at their university."
         gradient="gradient-meadow"
@@ -67,7 +66,7 @@ export default async function AboutPage() {
         </Reveal>
       </ContentSection>
 
-      <ContentSection eyebrow="What we hold to" title="Four commitments that shape the product.">
+      <ContentSection title="Four commitments that shape the product.">
         <div className="border-t border-line">
           {PRINCIPLES.map((item, index) => (
             <Reveal key={item.title} delay={index * 60}>
@@ -81,7 +80,6 @@ export default async function AboutPage() {
       </ContentSection>
 
       <ContentSection
-        eyebrow="The pilot"
         title={
           universities.length > 1
             ? "One portal for each university, with more to come."

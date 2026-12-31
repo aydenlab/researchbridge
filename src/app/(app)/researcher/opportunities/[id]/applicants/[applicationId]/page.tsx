@@ -205,7 +205,7 @@ export default async function CandidateReviewPage({
                     <StatusActions
                       applicationId={applicationId}
                       currentStatus={status}
-                      allowed={allowed.filter((next) => next !== "accepted")}
+                      allowed={allowed.filter((next) => next !== "accepted" && next !== "researcher_contacted")}
                     />
                   </div>
                 </>

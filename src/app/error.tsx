@@ -23,7 +23,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
           <button
             type="button"
             onClick={reset}
-            className="inline-flex h-10 items-center rounded-full bg-ink px-5 text-sm font-medium text-white transition-transform hover:scale-[1.03]"
+            className="inline-flex h-10 items-center rounded-full bg-action px-5 text-sm font-medium text-white transition-transform hover:scale-[1.03]"
           >
             Try again
           </button>

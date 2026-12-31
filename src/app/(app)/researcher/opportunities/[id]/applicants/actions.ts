@@ -1,11 +1,12 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import {
   applications,
   applicationStatusHistory,
   db,
+  directMessages,
   notifications,
   placementOutcomes,
   researcherApplicationNotes,
@@ -145,6 +146,8 @@ export async function updateApplicationStatusAction(_prev: ActionResult | null, 
 
   // One path to an acceptance, so nothing can reach the status without its record.
   if (next === "accepted") return acceptApplicantAction(_prev, formData);
+  // Likewise, a student is never told a researcher reached out unless a message went.
+  if (next === "researcher_contacted") return contactStudentAction(_prev, formData);
 
   const { error, user, bundle } = await guard(applicationId);
   if (error || !user || !bundle) return { ok: false as const, error: error ?? "Not found." };
@@ -270,7 +273,10 @@ export async function contactStudentAction(_prev: ActionResult | null, formData:
   if (error || !user || !bundle) return { ok: false as const, error: error ?? "Not found." };
 
   const current = bundle.application.status as ApplicationStatus;
-  if (!canTransition(current, "researcher_contacted", "researcher")) {
+  // The status could once be set without sending anything, which left students
+  // waiting on a message that did not exist. Those can still be sent one.
+  const owedMessage = ["researcher_contacted", "interview"].includes(current) && !bundle.application.contactedAt;
+  if (!owedMessage && !canTransition(current, "researcher_contacted", "researcher")) {
     return { ok: false as const, error: "This application cannot move to contacted from its current state." };
   }
 
@@ -279,25 +285,47 @@ export async function contactStudentAction(_prev: ActionResult | null, formData:
     const moved = await db.transaction(async (tx) => {
       const updated = await tx
         .update(applications)
-        .set({ status: "researcher_contacted", contactedAt: now, reviewedAt: bundle.application.reviewedAt ?? now, updatedAt: now })
-        .where(and(eq(applications.id, applicationId), eq(applications.status, current)))
+        .set({
+          status: owedMessage ? current : "researcher_contacted",
+          contactedAt: now,
+          reviewedAt: bundle.application.reviewedAt ?? now,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(applications.id, applicationId),
+            eq(applications.status, current),
+            owedMessage ? isNull(applications.contactedAt) : undefined,
+          ),
+        )
         .returning({ id: applications.id });
       if (updated.length === 0) return false;
 
-      await tx.insert(applicationStatusHistory).values({
-        applicationId,
-        previousStatus: current,
-        newStatus: "researcher_contacted",
-        changedBy: user.id,
-      });
+      if (!owedMessage) {
+        await tx.insert(applicationStatusHistory).values({
+          applicationId,
+          previousStatus: current,
+          newStatus: "researcher_contacted",
+          changedBy: user.id,
+        });
+      }
 
       await tx.insert(notifications).values({
         userId: bundle.application.studentId,
         type: "researcher_contacted",
         title: `${bundle.researcher.firstName} ${bundle.researcher.lastName} would like to speak with you`,
-        body: `About ${bundle.opportunity.title}.`,
+        body: `About ${bundle.opportunity.title}. Open this to see what to do next.`,
         link: `/applications/${applicationId}`,
       });
+
+      // Email can land in spam, so the same words also wait in their inbox here.
+      if (message && user.id === bundle.opportunity.researcherId) {
+        await tx.insert(directMessages).values({
+          senderId: user.id,
+          recipientId: bundle.application.studentId,
+          body: message,
+        });
+      }
       return true;
     });
     if (!moved) {
@@ -312,6 +340,7 @@ export async function contactStudentAction(_prev: ActionResult | null, formData:
       `${bundle.researcher.firstName} ${bundle.researcher.lastName}`,
       researcherEmailRows[0]?.email ?? "hello@myresearchbridge.com",
       message ?? "They would like to arrange a time to talk about the project.",
+      applicationId,
     );
 
     await recordEvent({

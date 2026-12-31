@@ -228,8 +228,8 @@ export function ContactControl({ applicationId, alreadyContacted }: { applicatio
           defaultValue="I would like to arrange a time to talk about the project. Let me know what works for you."
         />
         <p className="text-[12px] leading-5 text-muted">
-          Sent from ResearchBridge with your institutional address as the reply-to, so the student can respond to you
-          directly. The application is marked as contacted and the action is recorded.
+          Emailed to the student and added to your messages with them. Email replies come straight to you. This does not
+          accept them. Use the Accept button when you want to offer the place.
         </p>
       </div>
 

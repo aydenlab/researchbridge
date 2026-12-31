@@ -109,16 +109,16 @@ export default async function AdminResearchersPage() {
                       {row.department ?? "Department not set"}, {row.email}
                     </p>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <Badge tone={TONE[row.verificationStatus]}>{labelOr(VERIFICATION_LABELS, row.verificationStatus)}</Badge>
                     <ButtonLink href={`/admin/researchers/${row.userId}`} variant="outline" size="sm">
                       Edit
                     </ButtonLink>
-                    <details className="text-[12.5px]">
+                    <details className="min-w-0 text-[12.5px] open:w-full sm:open:w-auto">
                       <summary className="cursor-pointer text-muted underline decoration-line-strong underline-offset-4 hover:text-ink">
                         Change
                       </summary>
-                      <div className="mt-3 w-full min-w-[280px]">
+                      <div className="mt-3 w-full sm:min-w-[280px]">
                         <ReviewForm researcherId={row.userId} currentNotes={row.verificationNotes} />
                       </div>
                     </details>

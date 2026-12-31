@@ -16,7 +16,7 @@ function ModButton({ label, value, tone }: { label: string; value: string; tone:
       value={value}
       disabled={pending}
       className={cn(
-        "inline-flex h-7 items-center rounded-full px-3 text-[12px] transition-colors disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex h-9 sm:h-7 items-center rounded-full px-3 text-[12px] transition-colors disabled:pointer-events-none disabled:opacity-50",
         tone,
       )}
     >
@@ -72,7 +72,7 @@ export function ModerationControls({ opportunityId, status }: { opportunityId: s
           <button
             type="button"
             onClick={() => setShowReason(true)}
-            className="inline-flex h-7 items-center rounded-full px-2 text-[12px] text-muted underline decoration-line-strong underline-offset-4 hover:text-ink"
+            className="inline-flex h-9 sm:h-7 items-center rounded-full px-2 text-[12px] text-muted underline decoration-line-strong underline-offset-4 hover:text-ink"
           >
             Add reason
           </button>

@@ -15,7 +15,7 @@ export default function NotFound() {
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
           <Link
             href="/opportunities"
-            className="inline-flex h-10 items-center rounded-full bg-ink px-5 text-sm font-medium text-white transition-transform hover:scale-[1.03]"
+            className="inline-flex h-10 items-center rounded-full bg-action px-5 text-sm font-medium text-white transition-transform hover:scale-[1.03]"
           >
             Explore opportunities
           </Link>

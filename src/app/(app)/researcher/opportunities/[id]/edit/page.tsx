@@ -309,7 +309,7 @@ export default async function EditOpportunityPage({
                   {previewQuestions.map((question, index) => (
                     <li key={question.id} className="rounded-[8px] border border-line px-3 py-2">
                       <p className="text-[13.5px] leading-6 text-ink">
-                        <span className="mr-2 font-mono text-[11.5px] text-subtle">{String(index + 1).padStart(2, "0")}</span>
+                        <span className="mr-2 font-mono text-[11.5px] text-subtle">{index + 1}</span>
                         {question.prompt}
                       </p>
                       <p className="mt-1 pl-7 text-[11px] text-subtle">

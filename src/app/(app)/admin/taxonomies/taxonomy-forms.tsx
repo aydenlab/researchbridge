@@ -13,7 +13,7 @@ function AddButton() {
     <button
       type="submit"
       disabled={pending}
-      className="inline-flex h-[34px] shrink-0 items-center gap-1 rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-white disabled:opacity-50"
+      className="inline-flex h-[34px] shrink-0 items-center gap-1 rounded-full bg-action px-3.5 text-[12.5px] font-medium text-white disabled:opacity-50"
     >
       <Plus className="size-3.5" aria-hidden="true" />
       {pending ? "Adding" : "Add"}
@@ -58,7 +58,7 @@ function ToggleButton({ approved }: { approved: boolean }) {
     <button
       type="submit"
       disabled={pending}
-      className="inline-flex h-7 items-center rounded-full border border-line-strong bg-white px-3 text-[12px] text-ink transition-colors hover:bg-shell disabled:opacity-50"
+      className="inline-flex h-9 sm:h-7 items-center rounded-full border border-line-strong bg-white px-3 text-[12px] text-ink transition-colors hover:bg-shell disabled:opacity-50"
     >
       {pending ? "Saving" : approved ? "Hide" : "Approve"}
     </button>

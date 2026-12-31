@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { CheckCircle2, MessageSquare, PartyPopper } from "lucide-react";
-import { db, placementOutcomes } from "@/db";
+import { db, placementOutcomes, users } from "@/db";
 import { PageHeader } from "@/components/app/page-header";
 import { StatusPill } from "@/components/app/status-pill";
 import { VideoEmbed } from "@/components/app/video-embed";
@@ -17,6 +17,7 @@ import { QUESTION_TYPE_LABELS, labelOr } from "@/lib/labels";
 import { loadApplication } from "@/lib/queries/applications";
 import { listReferences, MAX_REFERENCES_PER_APPLICATION } from "@/lib/queries/references";
 import { OutcomeForm, WithdrawForm } from "./client-forms";
+import { NextSteps } from "./next-steps";
 import { ReferenceSection } from "./reference-section";
 import { arrangementLabel } from "@/lib/future-opportunity";
 import { readVideoResponse, splitVideoQuestion } from "@/lib/video-links";
@@ -43,6 +44,11 @@ export default async function ApplicationDetailPage({
   const outcomeRows = await db.select().from(placementOutcomes).where(eq(placementOutcomes.applicationId, id)).limit(1);
   const outcome = outcomeRows[0] ?? null;
 
+  const researcherRows = await db
+    .select({ email: users.email })
+    .from(users)
+    .where(eq(users.id, bundle.opportunity.researcherId))
+    .limit(1);
   const references = await listReferences(id);
   const answersByQuestion = new Map(bundle.answers.map((answer) => [answer.questionId, answer]));
   const { video: videoQuestion, written } = splitVideoQuestion(bundle.questions);
@@ -118,6 +124,16 @@ export default async function ApplicationDetailPage({
               Where this stands
             </h2>
             <p className="mt-2 text-[14.5px] leading-7 text-muted">{STUDENT_STATUS_DESCRIPTION[status]}</p>
+            {status === "researcher_contacted" || status === "interview" ? (
+              <NextSteps
+                researcherId={bundle.opportunity.researcherId}
+                researcherName={`${bundle.researcher.firstName} ${bundle.researcher.lastName}`}
+                researcherEmail={researcherRows[0]?.email ?? null}
+                projectTitle={bundle.opportunity.title}
+                meeting={status === "interview"}
+                messageSent={bundle.application.contactedAt !== null}
+              />
+            ) : null}
             {bundle.application.submittedAt ? (
               <p className="mt-2 text-[13px] text-muted">Submitted {formatDate(bundle.application.submittedAt)}.</p>
             ) : null}
@@ -139,7 +155,7 @@ export default async function ApplicationDetailPage({
                   return (
                     <li key={question.id} className="border-t border-line pt-4 first:border-t-0 first:pt-0">
                       <p className="text-[14.5px] leading-6 text-ink">
-                        <span className="mr-2 font-mono text-[12px] text-subtle">{String(index + 1).padStart(2, "0")}</span>
+                        <span className="mr-2 font-mono text-[12px] text-subtle">{index + 1}</span>
                         {question.prompt}
                       </p>
                       <p className="mt-1 pl-8 text-[11.5px] text-subtle">

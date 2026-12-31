@@ -15,7 +15,6 @@ export default function PrivacyPage() {
   return (
     <>
       <PageHero
-        eyebrow="Privacy Policy"
         title="What we collect, and who can see it."
         lede="ResearchBridge handles academic and application information. This page explains exactly what is stored, who it is shared with, and what you can ask us to do with it."
         gradient="gradient-slate"

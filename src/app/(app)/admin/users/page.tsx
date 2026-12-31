@@ -65,7 +65,7 @@ export default async function AdminUsersPage({
             Search by email
           </label>
           <Input id="user-search" name="q" type="search" defaultValue={q ?? ""} placeholder="Search by email" className="w-56" />
-          <button type="submit" className="inline-flex h-[38px] items-center rounded-full bg-ink px-4 text-[13px] font-medium text-white">
+          <button type="submit" className="inline-flex h-[38px] items-center rounded-full bg-action px-4 text-[13px] font-medium text-white">
             Search
           </button>
         </form>

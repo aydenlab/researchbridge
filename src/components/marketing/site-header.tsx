@@ -47,7 +47,7 @@ export function SiteHeader({ signedIn = false, homeHref = "/dashboard" }: { sign
 
         <div className="flex items-center justify-end gap-2">
           {signedIn ? (
-            <ButtonLink href={homeHref} className="bg-forest! hover:bg-forest-deep!">
+            <ButtonLink href={homeHref}>
               Open ResearchBridge
             </ButtonLink>
           ) : (
@@ -57,7 +57,7 @@ export function SiteHeader({ signedIn = false, homeHref = "/dashboard" }: { sign
                   Sign In
                 </ButtonLink>
               </span>
-              <ButtonLink href="/signup" className="bg-forest! hover:bg-forest-deep!">
+              <ButtonLink href="/signup">
                 Sign Up
               </ButtonLink>
             </>

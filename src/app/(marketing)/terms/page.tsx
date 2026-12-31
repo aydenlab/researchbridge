@@ -15,7 +15,6 @@ export default function TermsPage() {
   return (
     <>
       <PageHero
-        eyebrow="Terms of Service"
         title="The agreement between you and ResearchBridge."
         lede="Written to be read. If a section is unclear, ask us rather than guessing at what it means."
         gradient="gradient-meadow"

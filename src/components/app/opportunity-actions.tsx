@@ -65,7 +65,7 @@ export function OpportunityActions({
       <div className="flex flex-col gap-2.5">
         <Link
           href={institution ? `/signin?university=${encodeURIComponent(institution.slug)}` : "/signin"}
-          className="inline-flex h-11 items-center justify-center rounded-full bg-ink px-6 text-[15px] font-medium text-white transition-transform hover:scale-[1.03]"
+          className="inline-flex h-11 items-center justify-center rounded-full bg-action px-6 text-[15px] font-medium text-white transition-transform hover:scale-[1.03]"
         >
           Sign in to apply
         </Link>

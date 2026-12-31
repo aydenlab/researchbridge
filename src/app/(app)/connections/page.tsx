@@ -52,7 +52,7 @@ export default async function ConnectionsPage({
           href="/connections"
           aria-current={!showFollowers ? "page" : undefined}
           className={`rounded-full border px-4 py-1.5 text-[13px] ${
-            !showFollowers ? "border-ink bg-ink text-white" : "border-line-strong bg-white text-ink hover:bg-shell"
+            !showFollowers ? "border-action bg-action text-white" : "border-line-strong bg-white text-ink hover:bg-shell"
           }`}
         >
           Following ({counts.following})
@@ -61,7 +61,7 @@ export default async function ConnectionsPage({
           href="/connections?tab=followers"
           aria-current={showFollowers ? "page" : undefined}
           className={`rounded-full border px-4 py-1.5 text-[13px] ${
-            showFollowers ? "border-ink bg-ink text-white" : "border-line-strong bg-white text-ink hover:bg-shell"
+            showFollowers ? "border-action bg-action text-white" : "border-line-strong bg-white text-ink hover:bg-shell"
           }`}
         >
           Followers ({counts.followers})
