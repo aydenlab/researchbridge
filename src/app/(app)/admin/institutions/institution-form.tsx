@@ -17,6 +17,7 @@ type Institution = {
   gpaScaleMax: string;
   active: boolean;
   isPilot: boolean;
+  buildingFaculty: boolean;
   domains: string;
 };
 
@@ -82,7 +83,14 @@ export function InstitutionForm({ institution }: { institution: Institution | nu
           <input type="checkbox" name="isPilot" value="true" defaultChecked={institution?.isPilot ?? false} className="size-4 accent-[#1d4436]" />
           <span className="text-[13.5px] text-ink">Pilot institution</span>
         </label>
+        <label className="flex cursor-pointer items-center gap-2 rounded-[8px] border border-line bg-white px-3 py-2">
+          <input type="checkbox" name="buildingFaculty" value="true" defaultChecked={institution?.buildingFaculty ?? false} aria-describedby={`${prefix}-building-hint`} className="size-4 accent-[#1d4436]" />
+          <span className="text-[13.5px] text-ink">Still bringing professors on</span>
+        </label>
       </div>
+      <p id={`${prefix}-building-hint`} className="text-[12.5px] leading-5 text-muted">
+        While professors are still joining, students here see a note saying so and are emailed when positions are posted.
+      </p>
 
       <div className="flex items-center gap-3">
         <Submit label={institution ? "Save changes" : "Create institution"} />

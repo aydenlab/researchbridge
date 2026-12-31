@@ -302,3 +302,37 @@ export async function sendApplicationStatusDigest(input: {
     ].join("\n"),
   });
 }
+
+/** One email per student for everything that was posted, never one per position. */
+export async function sendNewPositions(input: {
+  to: string;
+  studentName: string;
+  universityName: string;
+  positions: { title: string; slug: string; researcherName: string }[];
+  stopUrl: string;
+}) {
+  const one = input.positions.length === 1;
+  return sendEmail({
+    to: input.to,
+    subject: one
+      ? `New research position at ${input.universityName}`
+      : `${input.positions.length} new research positions at ${input.universityName}`,
+    text: [
+      `${input.studentName ? `Hi ${input.studentName},` : "Hi,"}`,
+      "",
+      one
+        ? `A new research position is open at ${input.universityName}:`
+        : `New research positions are open at ${input.universityName}:`,
+      "",
+      ...input.positions.flatMap((position) => [
+        position.title,
+        `Posted by ${position.researcherName}`,
+        `${env.APP_URL}/opportunities/${position.slug}`,
+        "",
+      ]),
+      `Stop getting these emails: ${input.stopUrl}`,
+      "",
+      SIGNATURE,
+    ].join("\n"),
+  });
+}

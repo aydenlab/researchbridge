@@ -161,8 +161,8 @@ export default function PrivacyPage() {
         <LegalSection title="Where your information is stored">
           <p>
             ResearchBridge runs on Railway, which hosts the application and its PostgreSQL database. Written material
-            sent for evidence analysis is processed by Anthropic. Transactional email, such as verification codes and
-            application notifications, is delivered through our email providers, Google and Resend. These providers process information on
+            sent for evidence analysis is processed by Anthropic. Email, such as verification codes, application notifications, and
+            news of positions posted at your university, is delivered through our email providers, Google and Resend. These providers process information on
             our behalf in order to run the service.
           </p>
           <p>

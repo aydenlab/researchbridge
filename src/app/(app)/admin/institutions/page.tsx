@@ -58,6 +58,7 @@ export default async function AdminInstitutionsPage() {
                   gpaScaleMax: institution.gpaScaleMax ?? "",
                   active: institution.active,
                   isPilot: institution.isPilot,
+                  buildingFaculty: institution.buildingFaculty,
                   domains: (domainsByInstitution.get(institution.id) ?? []).join(", "),
                 }}
               />

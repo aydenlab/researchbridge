@@ -4,6 +4,7 @@ import { and, desc, eq, gte, isNull, ne, sql } from "drizzle-orm";
 import { applications, db, notifications, opportunities, savedOpportunities } from "@/db";
 import { EmptyState } from "@/components/app/empty-state";
 import { OpportunityCard } from "@/components/app/opportunity-card";
+import { BuildingFacultyNote } from "@/components/app/building-faculty-note";
 import { PageHeader, StatGrid } from "@/components/app/page-header";
 import { StatusPill } from "@/components/app/status-pill";
 import { ButtonLink } from "@/components/ui/button";
@@ -76,6 +77,8 @@ export default async function StudentDashboardPage() {
         lede="Positions that are open now, and where your applications stand."
         actions={<ButtonLink href="/opportunities">Explore opportunities</ButtonLink>}
       />
+
+      <BuildingFacultyNote user={user} className="mb-6" />
 
       <StatGrid
         stats={[
