@@ -22,7 +22,7 @@ function line(value: string): string {
  * of the text is written by users, so all of it is escaped. Styles are inline
  * and basic because Outlook ignores most others.
  */
-export function emailHtml(text: string): string {
+export function emailHtml(text: string, footer?: { label: string; url: string }): string {
   const paragraphs = text
     .trim()
     .split(/\n{2,}/)
@@ -33,6 +33,11 @@ export function emailHtml(text: string): string {
     '<div style="max-width:560px;padding:24px 20px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#14201a">',
     '<p style="margin:0 0 20px;font-family:Georgia,serif;font-size:21px;color:#1d4436">ResearchBridge</p>',
     ...paragraphs,
+    ...(footer
+      ? [
+          `<p style="margin:24px 0 0;font-size:13px"><a href="${escape(footer.url)}" style="color:#6d726c">${escape(footer.label)}</a></p>`,
+        ]
+      : []),
     "</div></body></html>",
   ].join("\n");
 }

@@ -1288,3 +1288,34 @@ export const emailConnections = pgTable("email_connections", {
   lastError: text("last_error"),
   lastErrorAt: timestamp("last_error_at", { withTimezone: true }),
 });
+
+/**
+ * One row per group email an administrator can start and pause. The rows are
+ * created by the migration and share one clock, so two groups running at once
+ * still send one email at a time.
+ */
+export const announcements = pgTable("announcements", {
+  key: text("key").primaryKey(),
+  /** idle until first started, then running or paused. */
+  status: text("status").notNull().default("idle"),
+  nextSendAt: timestamp("next_send_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+});
+
+/** Written before the email is sent, so nobody can be sent the same one twice. */
+export const announcementEmails = pgTable(
+  "announcement_emails",
+  {
+    announcementKey: text("announcement_key")
+      .notNull()
+      .references(() => announcements.key, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** sending, sent or failed. */
+    status: text("status").notNull().default("sending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.announcementKey, t.userId] })],
+);
