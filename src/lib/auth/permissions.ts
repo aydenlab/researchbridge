@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { applications, db, opportunities, researcherProfiles } from "@/db";
+import { isBootstrapAdmin } from "@/lib/env";
 import { NotFoundError } from "@/lib/errors";
 import { log } from "@/lib/log";
 import { getSessionUser, type SessionUser } from "./session";
@@ -110,6 +111,20 @@ export async function requireVerifiedResearcher(): Promise<SessionUser> {
 export async function requireAdmin(): Promise<SessionUser> {
   const user = await requireUser();
   if (user.role !== "admin") deny(user, "require_admin");
+  return user;
+}
+
+/**
+ * The mailbox that sends ResearchBridge mail also keeps a copy of every sign-in
+ * code, so choosing it is limited to the owners named in ADMIN_EMAILS.
+ */
+export function canManageSending(user: SessionUser): boolean {
+  return user.role === "admin" && isBootstrapAdmin(user.email);
+}
+
+export async function requireSendingManager(): Promise<SessionUser> {
+  const user = await requireAdmin();
+  if (!canManageSending(user)) deny(user, "require_sending_manager");
   return user;
 }
 

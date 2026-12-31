@@ -1267,3 +1267,19 @@ export const digestRuns = pgTable(
   },
   (t) => [index("digest_runs_started_idx").on(t.startedAt)],
 );
+
+/**
+ * The Google account that ResearchBridge sends its own mail from. There is at
+ * most one, so the key is a constant. The refresh token is encrypted before it
+ * is stored.
+ */
+export const emailConnections = pgTable("email_connections", {
+  id: text("id").primaryKey().default("primary"),
+  googleEmail: text("google_email").notNull(),
+  encryptedRefreshToken: text("encrypted_refresh_token").notNull(),
+  connectedBy: uuid("connected_by").references(() => users.id, { onDelete: "set null" }),
+  connectedAt: timestamp("connected_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Set while Gmail is refusing mail, and cleared by the next one it accepts. */
+  lastError: text("last_error"),
+  lastErrorAt: timestamp("last_error_at", { withTimezone: true }),
+});

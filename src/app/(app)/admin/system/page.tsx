@@ -5,16 +5,18 @@ import { AdminPanel, DataTable } from "@/components/app/admin-ui";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
-import { requireAdmin } from "@/lib/auth/permissions";
+import { canManageSending, requireAdmin } from "@/lib/auth/permissions";
 import { activeDriver } from "@/db";
 import { anthropicAvailable } from "@/lib/ai/anthropic";
 import { formatUsd, isPricedModel } from "@/lib/ai/pricing";
 import { spendSummary } from "@/lib/ai/spend";
+import { gmailConfigured, gmailRedirectUri, loadGmailConnection } from "@/lib/email/gmail";
 import { env } from "@/lib/env";
 import { allFlags } from "@/lib/flags";
 import { formatShortDate } from "@/lib/format";
 import { WAITLIST_STATUS_LABELS, labelOr } from "@/lib/labels";
 import { FlagToggle } from "./flag-toggle";
+import { SendingPanel } from "./sending-panel";
 
 export const metadata: Metadata = {
   title: "System",
@@ -31,10 +33,11 @@ const FLAG_DESCRIPTIONS: Record<string, string> = {
   RESEARCHER_SIGNUP_ENABLED: "Researchers can register interest and create accounts.",
 };
 
-export default async function AdminSystemPage() {
-  await requireAdmin();
+export default async function AdminSystemPage({ searchParams }: { searchParams: Promise<{ gmail?: string | string[] }> }) {
+  const user = await requireAdmin();
+  const { gmail: gmailResult } = await searchParams;
 
-  const [flags, aiRows, auditRows, waitlist, aiStats, spend] = await Promise.all([
+  const [flags, aiRows, auditRows, waitlist, aiStats, spend, gmail] = await Promise.all([
     allFlags(),
     db.select().from(aiAnalyses).orderBy(desc(aiAnalyses.createdAt)).limit(12),
     db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(20),
@@ -48,6 +51,7 @@ export default async function AdminSystemPage() {
       })
       .from(aiAnalyses),
     spendSummary(),
+    loadGmailConnection(),
   ]);
 
   const stats = aiStats[0];
@@ -69,6 +73,24 @@ export default async function AdminSystemPage() {
           </>
         }
       />
+
+      {canManageSending(user) ? (
+        <div id="sending" className="mb-6 scroll-mt-24">
+          <AdminPanel title="Email sending" description="The Gmail account ResearchBridge sends its own email from.">
+            <SendingPanel
+              result={typeof gmailResult === "string" ? gmailResult : undefined}
+              state={{
+                configured: gmailConfigured(),
+                email: gmail?.googleEmail ?? null,
+                connectedOn: gmail ? formatShortDate(gmail.connectedAt) : null,
+                broken: Boolean(gmail?.lastError),
+                backup: env.EMAIL_PROVIDER === "resend" && env.EMAIL_API_KEY ? "Resend" : null,
+                redirectUri: gmailRedirectUri(),
+              }}
+            />
+          </AdminPanel>
+        </div>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
         <AdminPanel title="Feature flags" description="Stored in the database and cached for thirty seconds.">
@@ -112,7 +134,9 @@ export default async function AdminSystemPage() {
             <div className="flex items-center justify-between gap-3 px-5 py-3">
               <dt className="text-[13.5px] text-ink">Email provider</dt>
               <dd>
-                <Badge tone={env.EMAIL_PROVIDER === "console" ? "warn" : "ok"}>{env.EMAIL_PROVIDER}</Badge>
+                <Badge tone={gmail ? (gmail.lastError ? "warn" : "ok") : env.EMAIL_PROVIDER === "console" ? "warn" : "ok"}>
+                  {gmail ? `gmail, then ${env.EMAIL_PROVIDER}` : env.EMAIL_PROVIDER}
+                </Badge>
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3 px-5 py-3">

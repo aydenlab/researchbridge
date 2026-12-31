@@ -41,6 +41,8 @@ const schema = z.object({
   EMAIL_PROVIDER: z.enum(["console", "resend", "smtp"]).default("console"),
   EMAIL_FROM: z.string().default("ResearchBridge <hello@myresearchbridge.com>"),
   EMAIL_API_KEY: z.string().optional(),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
   FILE_STORAGE_PROVIDER: z.enum(["local", "s3"]).default("local"),
   FILE_STORAGE_BUCKET: z.string().optional(),
   FILE_STORAGE_PUBLIC_URL: z.string().optional(),
