@@ -23,7 +23,6 @@ export default async function AdminAcceptancesPage() {
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
-        eyebrow="Admin"
         title="Acceptances"
         lede="Every student a researcher has accepted through ResearchBridge, and how to reach both of them. One that was later turned down or withdrawn stays listed, under its current status."
         actions={

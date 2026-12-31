@@ -1,10 +1,8 @@
 export function PageHeader({
-  eyebrow,
   title,
   lede,
   actions,
 }: {
-  eyebrow?: string;
   title: string;
   lede?: string;
   actions?: React.ReactNode;
@@ -12,10 +10,7 @@ export function PageHeader({
   return (
     <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        {eyebrow ? (
-          <p className="text-[12px] font-medium text-subtle">{eyebrow}</p>
-        ) : null}
-        <h1 className="mt-1.5 font-display text-[28px] text-ink sm:text-[32px]" style={{ letterSpacing: "-0.6px" }}>
+        <h1 className="font-display text-[28px] text-ink sm:text-[32px]" style={{ letterSpacing: "-0.6px" }}>
           {title}
         </h1>
         {lede ? <p className="mt-2 max-w-2xl text-[15px] leading-7 text-muted">{lede}</p> : null}

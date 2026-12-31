@@ -43,7 +43,6 @@ export default async function AdminOpportunitiesPage({
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
-        eyebrow="Admin"
         title="Opportunities"
         lede="Every listing across the pilot. Unpublishing hides a listing without touching its applications."
         actions={

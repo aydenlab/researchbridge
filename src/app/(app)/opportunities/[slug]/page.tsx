@@ -97,17 +97,14 @@ function BulletList({ text }: { text: string | null }) {
 function Section({
   id,
   title,
-  eyebrow,
   children,
 }: {
   id?: string;
   title: string;
-  eyebrow?: string;
   children: React.ReactNode;
 }) {
   return (
     <section id={id} className="border-t border-line py-7 first-of-type:border-t-0 first-of-type:pt-0">
-      {eyebrow ? <p className="mb-2 text-[12px] font-medium text-subtle">{eyebrow}</p> : null}
       <h2 className="font-display text-[22px] text-ink" style={{ letterSpacing: "-0.4px" }}>
         {title}
       </h2>
@@ -418,7 +415,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
           </header>
 
           <div className="pt-7">
-            <Section title="Research overview" eyebrow="The project">
+            <Section title="Research overview">
               {detail.opportunity.summary ? (
                 <p className="text-[16px] font-medium leading-7 text-ink">{detail.opportunity.summary}</p>
               ) : null}
@@ -437,7 +434,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
             detail.opportunity.techniques ||
             detail.opportunity.expectedOutputs ||
             detail.opportunity.learningOpportunities ? (
-            <Section title="What you would work on" eyebrow="The role">
+            <Section title="What you would work on">
               <BulletList text={detail.opportunity.responsibilities} />
               {detail.opportunity.techniques ? (
                 <div className="mt-5">
@@ -460,7 +457,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
             </Section>
             ) : null}
 
-            <Section title="Who this researcher is looking for" eyebrow="Criteria">
+            <Section title="Who this researcher is looking for">
               <p className="text-[14.5px] leading-7 text-muted">
                 These are the criteria this researcher set for this project. Applications are reviewed against these and
                 nothing else. Preferred criteria affect only their own share of the assessment.
@@ -554,7 +551,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
               </p>
             </Section>
 
-            <Section title="Compensation" eyebrow="Terms">
+            <Section title="Compensation">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={paid ? "forest" : "neutral"}>
                   {future && detail.opportunity.compensationType === "other"
@@ -569,7 +566,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
             </Section>
 
             {detail.materials.length > 0 ? (
-              <Section title="Research material" eyebrow="Read before applying">
+              <Section title="Research material">
                 <ul className="flex flex-col gap-3">
                   {detail.materials.map((material) => (
                     <li key={material.id} className="rounded-[10px] border border-line bg-white p-4">
@@ -606,7 +603,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
               </Section>
             ) : null}
 
-            <Section title="Application requirements" eyebrow="What you will be asked">
+            <Section title="Application requirements">
               {writtenQuestions.length === 0 ? (
                 <p className="text-[14.5px] leading-7 text-muted">
                   {videoQuestion
@@ -665,7 +662,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
               ) : null}
             </Section>
 
-            <Section title="About the researcher" eyebrow="Who you would work with">
+            <Section title="About the researcher">
               <div className="rounded-[10px] border border-line bg-white p-5">
                 <div className="flex items-center gap-3.5">
                   <Avatar

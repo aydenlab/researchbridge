@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Search, Video, X } from "lucide-react";
+import { ScrollRail } from "@/components/app/scroll-rail";
 import { StatusPill } from "@/components/app/status-pill";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/components/ui/cn";
@@ -127,8 +128,8 @@ export function ApplicantRail({
 
   return (
     <aside className={cn("min-w-0", selected && !isIndex ? "hidden xl:block" : "block")}>
-      <div className="rounded-[12px] border border-line bg-white">
-        <div className="border-b border-line p-3.5">
+      <ScrollRail className="rb-scroll overflow-hidden rounded-[12px] border border-line bg-white xl:sticky xl:top-[76px] xl:flex xl:max-h-[var(--rail-height,calc(100dvh-92px))] xl:flex-col xl:overflow-y-auto">
+        <div className="shrink-0 border-b border-line p-3.5">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-subtle" aria-hidden="true" />
             <label htmlFor="applicant-search" className="sr-only">
@@ -233,7 +234,7 @@ export function ApplicantRail({
               : "No applicants match this filter. Try removing it."}
           </p>
         ) : (
-          <ul className="max-h-[calc(100vh-320px)] overflow-y-auto rb-scroll">
+          <ul className="rb-scroll max-h-[calc(100vh-320px)] overflow-y-auto xl:max-h-none xl:min-h-[200px] xl:flex-1 xl:overscroll-contain">
             {visible.map((applicant) => {
               const active = selected === applicant.id;
               return (
@@ -298,7 +299,7 @@ export function ApplicantRail({
             })}
           </ul>
         )}
-      </div>
+      </ScrollRail>
     </aside>
   );
 }

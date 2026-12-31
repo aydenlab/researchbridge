@@ -81,9 +81,7 @@ export default async function ResearcherDirectoryPage({
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
-        eyebrow="Researchers and labs"
         title="Browse researchers"
-        lede="Everyone here, whether or not they have a position posted. Follow a lab to keep it in view, and once they follow you back you can write to them directly."
       />
 
       <div className="grid gap-8 lg:grid-cols-[268px_1fr] lg:gap-10">
