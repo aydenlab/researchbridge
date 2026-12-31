@@ -10,7 +10,7 @@ import { StatusPill } from "@/components/app/status-pill";
 import { Badge } from "@/components/ui/badge";
 import { canManageOpportunity, requireResearcher } from "@/lib/auth/permissions";
 import { loadStoredAnalysis, analysisToCriterionResults, type AnalysisState } from "@/lib/ai/application-analysis";
-import { allowedTransitions, STATUS_LABELS, type ApplicationStatus } from "@/lib/application-status";
+import { allowedTransitions, isTerminal, STATUS_LABELS, type ApplicationStatus } from "@/lib/application-status";
 import { applicantFit, FIT_BAND_LABEL } from "@/lib/criteria/fit";
 import type { CriterionResult } from "@/lib/criteria/types";
 import { scoreMatch } from "@/lib/matching";
@@ -219,7 +219,7 @@ export default async function CandidateReviewPage({
                     Message {displayName}
                   </Link>
                 </div>
-              ) : (
+              ) : isTerminal(status) ? null : (
                 <div className="border-t border-line pt-4">
                   <ContactControl applicationId={applicationId} alreadyContacted={Boolean(bundle.application.contactedAt)} />
                 </div>

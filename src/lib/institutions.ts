@@ -1,3 +1,4 @@
+import { localDay } from "@/lib/format";
 import { and, asc, eq, gte, isNull, or, sql } from "drizzle-orm";
 import { db, institutionEmailDomains, institutions, opportunities } from "@/db";
 import { log } from "@/lib/log";
@@ -48,7 +49,7 @@ export type PortalInstitution = {
 };
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localDay();
 }
 
 /**

@@ -32,16 +32,32 @@ export function parseDateOnly(value: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export function relativeDays(value: Date | string | null | undefined): number | null {
-  if (!value) return null;
-  const date = typeof value === "string" ? parseDateOnly(value) : value;
-  if (!date) return null;
-  const diff = date.getTime() - Date.now();
-  return Math.ceil(diff / (24 * 60 * 60 * 1000));
+const LOCAL_DAY = new Intl.DateTimeFormat("en-CA", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: "America/Toronto",
+});
+
+/** The calendar day in Ontario, as YYYY-MM-DD. Deadlines are days there, not in UTC. */
+export function localDay(now: Date = new Date()): string {
+  return LOCAL_DAY.format(now);
 }
 
-export function deadlineNote(value: string | null | undefined): { text: string; urgent: boolean } {
-  const days = relativeDays(value);
+/** A deadline includes the whole of its day. */
+export function deadlinePassed(deadline: string | null | undefined, now: Date = new Date()): boolean {
+  return Boolean(deadline) && deadline!.slice(0, 10) < localDay(now);
+}
+
+/** Whole calendar days from today until a date such as a deadline. */
+export function relativeDays(value: string | null | undefined, now: Date = new Date()): number | null {
+  const date = value ? parseDateOnly(value.slice(0, 10)) : null;
+  if (!date) return null;
+  return Math.round((date.getTime() - parseDateOnly(localDay(now))!.getTime()) / (24 * 60 * 60 * 1000));
+}
+
+export function deadlineNote(value: string | null | undefined, now: Date = new Date()): { text: string; urgent: boolean } {
+  const days = relativeDays(value, now);
   if (days === null) return { text: "No deadline set", urgent: false };
   if (days < 0) return { text: "Deadline passed", urgent: false };
   if (days === 0) return { text: "Closes today", urgent: true };

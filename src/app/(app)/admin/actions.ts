@@ -21,7 +21,8 @@ import { recordAudit, recordEvent } from "@/lib/events";
 import { setFlag, type FeatureFlagKey } from "@/lib/flags";
 import { log } from "@/lib/log";
 import { slugify } from "@/lib/format";
-import { sendResearcherApproved } from "@/lib/email";
+import { sendListingApproved, sendResearcherApproved, sendResearcherReviewed } from "@/lib/email";
+import { notifyPositionClosed } from "@/lib/notifications/position-closed";
 import { z } from "zod";
 
 export async function reviewResearcherAction(_prev: ActionResult | null, formData: FormData) {
@@ -84,6 +85,13 @@ export async function reviewResearcherAction(_prev: ActionResult | null, formDat
         subjectType: "researcher_profile",
         subjectId: researcherId,
       });
+    } else if (decision === "rejected" || decision === "needs_review") {
+      await sendResearcherReviewed({
+        to: researcher.email,
+        name: `${researcher.firstName} ${researcher.lastName}`,
+        rejected: decision === "rejected",
+        notes,
+      }).catch((error) => log.error("researcher_review_email_failed", { researcherId, error: String(error) }));
     }
 
     await recordAudit({
@@ -291,8 +299,17 @@ export async function moderateOpportunityAction(_prev: ActionResult | null, form
 
   try {
     const rows = await db
-      .select({ id: opportunities.id, researcherId: opportunities.researcherId, title: opportunities.title, status: opportunities.status })
+      .select({
+        id: opportunities.id,
+        researcherId: opportunities.researcherId,
+        researcherEmail: users.email,
+        title: opportunities.title,
+        slug: opportunities.slug,
+        status: opportunities.status,
+        publishedAt: opportunities.publishedAt,
+      })
       .from(opportunities)
+      .innerJoin(users, eq(users.id, opportunities.researcherId))
       .where(eq(opportunities.id, opportunityId))
       .limit(1);
     const opportunity = rows[0];
@@ -303,6 +320,8 @@ export async function moderateOpportunityAction(_prev: ActionResult | null, form
       .update(opportunities)
       .set({
         status: status as "published" | "unpublished" | "closed" | "archived",
+        // Without this, new-position emails and "newest first" never see an approved listing.
+        publishedAt: status === "published" ? (opportunity.publishedAt ?? now) : undefined,
         closedAt: status === "closed" ? now : undefined,
         archivedAt: status === "archived" ? now : undefined,
         updatedAt: now,
@@ -317,7 +336,19 @@ export async function moderateOpportunityAction(_prev: ActionResult | null, form
         body: reason ? `${opportunity.title}. ${reason}` : opportunity.title,
         link: "/researcher/opportunities",
       });
+    } else if (opportunity.status === "pending_review") {
+      await db.insert(notifications).values({
+        userId: opportunity.researcherId,
+        type: "opportunity_approved",
+        title: "Your position is live",
+        body: opportunity.title,
+        link: `/opportunities/${opportunity.slug}`,
+      });
+      await sendListingApproved(opportunity.researcherEmail, opportunity.title, opportunity.slug).catch((error) =>
+        log.error("listing_approved_email_failed", { opportunityId, error: String(error) }),
+      );
     }
+    if (status === "closed" && opportunity.status !== "closed") await notifyPositionClosed(opportunityId, opportunity.title);
 
     await recordAudit({
       actorId: admin.id,

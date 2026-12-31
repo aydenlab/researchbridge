@@ -7,7 +7,7 @@ import { changeOpportunityStatusAction } from "./actions";
 
 const OPTIONS: Record<string, { value: string; label: string; note: string }[]> = {
   published: [
-    { value: "closed", label: "Close position", note: "Stops new applications. Applicants are told." },
+    { value: "closed", label: "Close position", note: "Stops new applications. Students still waiting to hear are told." },
     { value: "unpublished", label: "Unpublish", note: "Hides the listing while you edit it." },
   ],
   closed: [
@@ -38,6 +38,13 @@ export function StatusControls({ opportunityId, status }: { opportunityId: strin
   const [state, action] = useActionState<ActionResult | null, FormData>(changeOpportunityStatusAction, null);
   const options = OPTIONS[status] ?? [];
 
+  if (status === "pending_review") {
+    return (
+      <p className="text-[12.5px] text-muted">
+        Waiting for a ResearchBridge administrator to check it. We will email you when students can see it.
+      </p>
+    );
+  }
   if (options.length === 0) {
     return <p className="text-[12.5px] text-muted">This position is archived. Its applications and history are preserved.</p>;
   }

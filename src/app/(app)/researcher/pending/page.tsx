@@ -61,13 +61,20 @@ export default async function ResearcherPendingPage() {
               </p>
             ) : null}
             <p className="mt-4 text-[15px] leading-7 text-muted">
-              You will hear from us at {user.email} when verification is done. Nothing else is needed from you.
+              {profile?.verificationStatus === "needs_review"
+                ? `Send your answer to hello@myresearchbridge.com. We will write to ${user.email} once verification is done.`
+                : `You will hear from us at ${user.email} when verification is done. Nothing else is needed from you.`}
             </p>
           </>
         )}
 
         <div className="mt-6 flex flex-wrap gap-3">
           {rejected ? null : <ButtonLink href="/researcher/opportunities/new">Post a position</ButtonLink>}
+          {rejected ? null : (
+            <ButtonLink href="/researcher/opportunities" variant="outline">
+              Your postings
+            </ButtonLink>
+          )}
           <ButtonLink href="/profile" variant="outline">
             Review your profile
           </ButtonLink>

@@ -25,7 +25,7 @@ import { inPortal } from "@/lib/institutions";
 import { evaluateDeterministic } from "@/lib/criteria/engine";
 import type { Criterion } from "@/lib/criteria/types";
 import { IMPORTANCE_LABEL } from "@/lib/criteria/weights";
-import { deadlineNote, formatDate, hoursLabel, truncate } from "@/lib/format";
+import { deadlineNote, deadlinePassed, formatDate, hoursLabel, truncate } from "@/lib/format";
 import { FUTURE_OPPORTUNITY_LABEL, FUTURE_OPPORTUNITY_NOTICE } from "@/lib/future-opportunity";
 import {
   COMPENSATION_LABELS,
@@ -303,9 +303,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
 
   const deadline = deadlineNote(detail.opportunity.deadline);
   const paid = PAID_COMPENSATION.has(detail.opportunity.compensationType);
-  const pastDeadline = detail.opportunity.deadline
-    ? new Date(`${detail.opportunity.deadline}T23:59:59Z`).getTime() < Date.now()
-    : false;
+  const pastDeadline = deadlinePassed(detail.opportunity.deadline);
   const accepting = detail.opportunity.status === "published" && !pastDeadline;
 
   const requiredSkills = detail.skills.filter((skill) => skill.requirementLevel === "required");

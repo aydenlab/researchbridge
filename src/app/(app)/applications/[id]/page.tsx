@@ -11,7 +11,7 @@ import { VideoFilePlayer } from "@/components/app/video-file-player";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { requireStudent } from "@/lib/auth/permissions";
-import { STATUS_LABELS, STUDENT_STATUS_DESCRIPTION, type ApplicationStatus } from "@/lib/application-status";
+import { isTerminal, STATUS_LABELS, STUDENT_STATUS_DESCRIPTION, type ApplicationStatus } from "@/lib/application-status";
 import { formatDate, formatShortDate } from "@/lib/format";
 import { QUESTION_TYPE_LABELS, labelOr } from "@/lib/labels";
 import { loadApplication } from "@/lib/queries/applications";
@@ -213,7 +213,7 @@ export default async function ApplicationDetailPage({
           <ReferenceSection
             applicationId={id}
             references={references}
-            editable={status !== "withdrawn"}
+            editable={!isTerminal(status)}
             max={MAX_REFERENCES_PER_APPLICATION}
           />
           {showOutcomePrompt ? (
