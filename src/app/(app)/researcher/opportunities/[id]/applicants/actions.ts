@@ -334,7 +334,7 @@ export async function contactStudentAction(_prev: ActionResult | null, formData:
 
     const researcherEmailRows = await db.select({ email: users.email }).from(users).where(eq(users.id, user.id)).limit(1);
 
-    await sendResearcherContact(
+    const delivery = await sendResearcherContact(
       bundle.studentEmail,
       bundle.opportunity.title,
       `${bundle.researcher.firstName} ${bundle.researcher.lastName}`,
@@ -359,6 +359,12 @@ export async function contactStudentAction(_prev: ActionResult | null, formData:
     });
 
     revalidatePath(`/researcher/opportunities/${bundle.opportunity.id}/applicants/${applicationId}`);
+    if (!delivery.ok) {
+      return {
+        ok: false as const,
+        error: `Your message is on ResearchBridge, but our email to the student did not go through. Please write to them at ${bundle.studentEmail}.`,
+      };
+    }
     return { ok: true as const, data: undefined, message: "The student has been notified and can reply to your email." };
   } catch (caught) {
     return toActionError(caught, "contact_student_failed");

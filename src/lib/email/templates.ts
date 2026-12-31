@@ -336,3 +336,19 @@ export async function sendNewPositions(input: {
     ].join("\n"),
   });
 }
+
+export async function sendNewMessage(input: { to: string; senderName: string; senderId: string; body: string }) {
+  return sendEmail({
+    to: input.to,
+    subject: `New message from ${input.senderName}`,
+    text: [
+      `${input.senderName} sent you a message on ResearchBridge:`,
+      "",
+      input.body,
+      "",
+      `Reply at ${env.APP_URL}/messages/${input.senderId}. Replies to this email do not reach ${input.senderName}.`,
+      "",
+      SIGNATURE,
+    ].join("\n"),
+  });
+}
