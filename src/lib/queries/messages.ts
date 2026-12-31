@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { applications, db, directMessages, follows, opportunities, users } from "@/db";
-import { canViewPerson, SAME_ROLE_MESSAGE_REASON, type Viewable } from "@/lib/visibility";
+import { canViewPerson, SAME_ROLE_MESSAGE_REASON, type Viewable, type Viewer } from "@/lib/visibility";
 import { loadPeople, type PersonSummary } from "./social";
 
 /**
@@ -23,7 +23,7 @@ import { loadPeople, type PersonSummary } from "./social";
 export type MessagePermission = { allowed: true } | { allowed: false; reason: string };
 
 export async function canMessage(
-  sender: { id: string; role: "student" | "researcher" | "admin" | null },
+  sender: Viewer,
   recipientId: string,
 ): Promise<MessagePermission> {
   if (sender.id === recipientId) return { allowed: false, reason: "You cannot message yourself." };

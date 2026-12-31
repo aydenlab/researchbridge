@@ -27,7 +27,7 @@ import { loadStudentProfile, toApplicantEvidence } from "@/lib/queries/student";
 async function guard(applicationId: string) {
   const user = await requireResearcher();
   const bundle = await loadApplication(applicationId);
-  if (!bundle) return { error: "That application could not be found.", user: null, bundle: null };
+  if (!bundle || bundle.application.status === "draft") return { error: "That application could not be found.", user: null, bundle: null };
   const allowed = await canManageOpportunity(user, bundle.opportunity.id);
   if (!allowed) {
     log.warn("authorization_denied", { action: "review_application", userId: user.id, applicationId });

@@ -23,9 +23,11 @@ import {
   VERIFICATION_LABELS,
   labelOr,
 } from "@/lib/labels";
+import { APPLICANT_EMAIL_OPTIONS } from "@/lib/notifications/applicant-batch";
 import { loadStudentProfile, missingProfileItems, toAcademicMetrics } from "@/lib/queries/student";
 import { listProfileReferences, MAX_PROFILE_REFERENCES } from "@/lib/queries/references";
 import { listReferralsFor } from "@/lib/queries/referrals";
+import { EmailSettings } from "./email-settings";
 import { ProfileReferences } from "./profile-references";
 
 export const metadata: Metadata = {
@@ -170,6 +172,12 @@ export default async function ProfilePage() {
           <Panel title="Biography" editHref="/onboarding/researcher?step=1">
             <p className="rb-measure text-[14.5px] leading-7 text-muted">{profile.biography ?? "Not set"}</p>
           </Panel>
+
+          <div id="email-settings" className="scroll-mt-24">
+            <Panel title="Email notifications">
+              <EmailSettings every={profile.applicantEmailEvery} options={APPLICANT_EMAIL_OPTIONS} />
+            </Panel>
+          </div>
 
           <ProfileReferences references={profileReferenceRows} max={MAX_PROFILE_REFERENCES} />
         </div>

@@ -487,6 +487,10 @@ export const researcherProfiles = pgTable(
     /** Free text for an Other research area. */
     researchAreaOther: text("research_area_other"),
     photoFileId: uuid("photo_file_id"),
+    /** Email after this many new applications. Zero leaves only the weekly summary. */
+    applicantEmailEvery: integer("applicant_email_every").notNull().default(10),
+    /** Applications counted towards the next of those emails. */
+    applicantsSinceEmail: integer("applicants_since_email").notNull().default(0),
     /**
      * Set when the profile was imported from a faculty list rather than typed.
      * Names the source so the person can see where a wrong detail came from,

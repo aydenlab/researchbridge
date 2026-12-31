@@ -15,7 +15,7 @@ import { applicantFit, FIT_BAND_LABEL } from "@/lib/criteria/fit";
 import type { CriterionResult } from "@/lib/criteria/types";
 import { scoreMatch } from "@/lib/matching";
 import { formatDate, formatShortDate } from "@/lib/format";
-import { markApplicationOpenedAction } from "@/app/(app)/applications/actions";
+import { markApplicationOpened } from "@/lib/queries/open-application";
 import { COURSE_TYPE_LABELS, DEGREE_LABELS, PAID_COMPENSATION, labelOr } from "@/lib/labels";
 import { listApplicantsForOpportunity, loadApplication, loadCriteria, loadCriterionResults, listResearcherNotes } from "@/lib/queries/applications";
 import { loadOpportunityMatchInput } from "@/lib/queries/fit";
@@ -53,10 +53,10 @@ export default async function CandidateReviewPage({
   if (!(await canManageOpportunity(user, id))) notFound();
 
   const bundle = await loadApplication(applicationId);
-  if (!bundle || bundle.opportunity.id !== id) notFound();
+  if (!bundle || bundle.opportunity.id !== id || bundle.application.status === "draft") notFound();
 
   if (bundle.application.status === "submitted") {
-    await markApplicationOpenedAction(applicationId, user.id);
+    await markApplicationOpened(applicationId, user.id);
   }
 
   const [profile, criteria, storedResults, notes, analysisState, applicants, outcomeRows, references, profileReferences, matchInput] = await Promise.all([

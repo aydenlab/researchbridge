@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -14,18 +14,18 @@ import {
   opportunities,
   opportunityQuestions,
   studentProfiles,
-  users,
 } from "@/db";
 import { requireStudent } from "@/lib/auth/permissions";
 import { optionalText, toActionError } from "@/lib/action-utils";
 import { canTransition } from "@/lib/application-status";
 import { runApplicationAnalysis } from "@/lib/ai/application-analysis";
 import { evaluateDeterministic } from "@/lib/criteria/engine";
-import type { ActionResult } from "@/lib/errors";
+import { AppError, type ActionResult } from "@/lib/errors";
 import { recordAudit, recordEvent } from "@/lib/events";
 import { COURSE_TYPE_ORDER, PAID_COMPENSATION, type CourseTypeOption } from "@/lib/labels";
 import { log } from "@/lib/log";
-import { sendApplicationReceived, sendNewApplicantNotice } from "@/lib/email";
+import { sendApplicationReceived } from "@/lib/email";
+import { countApplicantTowardsEmail } from "@/lib/notifications/applicant-batch";
 import { loadApplication, loadCriteria, persistCriterionResults } from "@/lib/queries/applications";
 import { loadStudentProfile, toApplicantEvidence } from "@/lib/queries/student";
 import { storeFile } from "@/lib/storage";
@@ -60,6 +60,10 @@ async function persistAnswers(applicationId: string, questions: (typeof opportun
 
     if (question.type === "video_response") {
       const value = optionalText(formData, key);
+      // The researcher clicks this, so it has to be a web address and nothing else.
+      if (value && !/^https?:\/\/\S+$/i.test(value)) {
+        throw new AppError("Enter the video link as a full web address starting with http or https.", "invalid_url");
+      }
       await db
         .insert(applicationAnswers)
         .values({ applicationId, questionId: question.id, structuredAnswer: { externalUrl: value } })
@@ -291,26 +295,15 @@ export async function submitApplicationAction(_prev: ActionResult | null, formDa
       }
     });
 
-    const [{ count }] = await db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(applications)
-      .where(and(eq(applications.opportunityId, bundle.opportunity.id), sql`${applications.status} <> 'draft'`));
-
-    const researcherEmailRows = await db
-      .select({ email: users.email })
-      .from(users)
-      .where(eq(users.id, bundle.opportunity.researcherId))
-      .limit(1);
-
     await Promise.allSettled([
       sendApplicationReceived(
         bundle.studentEmail,
         bundle.opportunity.title,
         `${bundle.researcher.firstName} ${bundle.researcher.lastName}`,
       ),
-      researcherEmailRows[0]
-        ? sendNewApplicantNotice(researcherEmailRows[0].email, bundle.opportunity.title, count)
-        : Promise.resolve(),
+      countApplicantTowardsEmail(bundle.opportunity.researcherId, bundle.opportunity.title).catch((error) =>
+        log.error("applicant_batch_email_failed", { applicationId, error }),
+      ),
     ]);
 
     revalidatePath("/applications");
@@ -440,20 +433,6 @@ export async function reportOutcomeAction(_prev: ActionResult | null, formData: 
   } catch (caught) {
     return toActionError(caught, "report_outcome_failed");
   }
-}
-
-export async function markApplicationOpenedAction(applicationId: string, researcherId: string) {
-  await db
-    .update(applications)
-    .set({ status: "under_review", reviewedAt: new Date(), updatedAt: new Date() })
-    .where(and(eq(applications.id, applicationId), eq(applications.status, "submitted")));
-
-  await db.insert(applicationStatusHistory).values({
-    applicationId,
-    previousStatus: "submitted",
-    newStatus: "under_review",
-    changedBy: researcherId,
-  });
 }
 
 /**

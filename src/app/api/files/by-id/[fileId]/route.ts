@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, ne, or } from "drizzle-orm";
 import {
   applicationAnswers,
   applications,
@@ -10,13 +10,15 @@ import {
   storedFiles,
   studentProfiles,
 } from "@/db";
-import { getSessionUser } from "@/lib/auth/session";
+import { isVerifiedResearcher } from "@/lib/auth/permissions";
+import { getSessionUser, type SessionUser } from "@/lib/auth/session";
 import { log } from "@/lib/log";
 import { storage } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
-async function isAuthorized(fileId: string, userId: string, role: string | null): Promise<boolean> {
+async function isAuthorized(fileId: string, user: SessionUser): Promise<boolean> {
+  const { id: userId, role } = user;
   if (role === "admin") return true;
 
   const owned = await db
@@ -46,7 +48,7 @@ async function isAuthorized(fileId: string, userId: string, role: string | null)
     .limit(1);
   if (referralLetter.length > 0) {
     if (referralLetter[0].subjectId === userId) return true;
-    if (role === "researcher") return true;
+    if (isVerifiedResearcher(user)) return true;
   }
 
   if (role !== "researcher") return false;
@@ -56,7 +58,13 @@ async function isAuthorized(fileId: string, userId: string, role: string | null)
     .from(applicationAnswers)
     .innerJoin(applications, eq(applications.id, applicationAnswers.applicationId))
     .innerJoin(opportunities, eq(opportunities.id, applications.opportunityId))
-    .where(and(eq(applicationAnswers.fileId, fileId), eq(opportunities.researcherId, userId)))
+    .where(
+      and(
+        eq(applicationAnswers.fileId, fileId),
+        eq(opportunities.researcherId, userId),
+        ne(applications.status, "draft"),
+      ),
+    )
     .limit(1);
   if (viaAnswer.length > 0) return true;
 
@@ -68,6 +76,8 @@ async function isAuthorized(fileId: string, userId: string, role: string | null)
     .where(
       and(
         eq(opportunities.researcherId, userId),
+        // A draft has not been sent to anyone yet.
+        ne(applications.status, "draft"),
         or(
           eq(studentProfiles.resumeFileId, fileId),
           eq(studentProfiles.transcriptFileId, fileId),
@@ -86,7 +96,7 @@ export async function GET(_request: Request, context: { params: Promise<{ fileId
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Sign in to open this file." }, { status: 401 });
 
-  if (!(await isAuthorized(fileId, user.id, user.role))) {
+  if (!(await isAuthorized(fileId, user))) {
     log.warn("authorization_denied", { action: "download_file", userId: user.id, fileId });
     return NextResponse.json({ error: "You do not have access to this file." }, { status: 403 });
   }

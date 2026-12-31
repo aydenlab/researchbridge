@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { EmptyState } from "@/components/app/empty-state";
 import { FollowButton } from "@/components/app/follow-button";
 import { OpportunityFilters, type FilterGroup } from "@/components/app/opportunity-filters";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge, Tag } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { requireRoleOrAdmin } from "@/lib/auth/permissions";
+import { isVerifiedResearcher, requireRoleOrAdmin } from "@/lib/auth/permissions";
 import {
   COMPENSATION_PREFERENCE_LABELS,
   COMPENSATION_PREFERENCE_ORDER,
@@ -42,6 +43,9 @@ export default async function StudentDirectoryPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requireRoleOrAdmin("researcher");
+  // Anyone can sign up and say they are a researcher, so students stay hidden
+  // until somebody has checked.
+  if (!isVerifiedResearcher(user)) redirect("/researcher/pending");
   const params = await searchParams;
 
   const filters = {
