@@ -44,7 +44,6 @@ export default async function ConnectionsPage({
     <div className="mx-auto max-w-[900px] px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
         title="Connections"
-        lede="Following someone keeps their work in view. It is public, it does not grant access to anything private, and it is not an application."
       />
 
       <div className="mt-6 flex gap-2">

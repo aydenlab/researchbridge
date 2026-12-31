@@ -144,7 +144,6 @@ export default async function StudentDirectoryPage({
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
-        eyebrow="Students"
         title="Browse students"
         lede="You do not need an open posting to find somebody. Search on what they are studying, how long they want to work for, whether they need the position paid, and what they want it to count as."
       />

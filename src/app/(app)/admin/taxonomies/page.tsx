@@ -30,7 +30,6 @@ export default async function AdminTaxonomiesPage() {
   return (
     <div className="mx-auto max-w-[1080px] px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
-        eyebrow="Admin"
         title="Taxonomies"
         lede="Skills and research fields are data, not a hardcoded list. Students and researchers can add their own, and you decide what stays visible."
       />

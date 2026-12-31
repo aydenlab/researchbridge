@@ -51,7 +51,6 @@ export default async function SavedPage() {
     <div className="mx-auto max-w-[1080px] px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
         title="Saved opportunities"
-        lede="Positions you kept for later. Saving is private and does not notify the researcher."
       />
 
       {saved.length === 0 ? (

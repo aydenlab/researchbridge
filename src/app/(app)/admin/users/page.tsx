@@ -40,7 +40,6 @@ export default async function AdminUsersPage({
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
-        eyebrow="Admin"
         title="Users"
         lede="Every account in the pilot. Disabling an account signs it out and blocks sign in."
         actions={<ButtonLink href="/api/admin/export?dataset=users" variant="outline">Export CSV</ButtonLink>}

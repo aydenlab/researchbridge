@@ -80,7 +80,6 @@ export default async function NewOpportunityPage({
     return (
       <div className="mx-auto max-w-[1180px] px-4 py-10 sm:px-6 sm:py-14">
         <PageHeader
-          eyebrow="No defined project yet"
           title={`Create a ${FUTURE_OPPORTUNITY_LABEL}`}
           lede="We write the posting for you from your profile. Students in your research areas are matched to it, can express interest, and can message you, the same as any other posting. It says plainly that there is no fixed start date or guaranteed position."
         />
@@ -135,7 +134,6 @@ export default async function NewOpportunityPage({
   return (
     <div className="mx-auto max-w-[860px] px-4 py-10 sm:px-6 sm:py-14">
       <PageHeader
-        eyebrow="New position"
         title="Post a research opportunity"
         lede="One page. Describe the project, say what the work needs, and set how much each part of an application counts."
       />
@@ -170,7 +168,6 @@ function ChoosePath() {
   return (
     <div className="mx-auto max-w-[860px] px-4 py-10 sm:px-6 sm:py-14">
       <PageHeader
-        eyebrow="New posting"
         title="Do you have a defined research project or opportunity right now?"
         lede="Either way, students are matched to your posting, can express interest, and can message you."
       />

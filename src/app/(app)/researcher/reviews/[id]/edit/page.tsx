@@ -31,7 +31,7 @@ export default async function EditReviewPostingPage({ params }: { params: Promis
         </Link>
       </nav>
 
-      <PageHeader eyebrow="Review" title="Edit review" lede="Changes are visible to students as soon as you save." />
+      <PageHeader title="Edit review" lede="Changes are visible to students as soon as you save." />
 
       <Card>
         <CardBody className="py-6">

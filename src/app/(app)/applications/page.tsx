@@ -98,7 +98,6 @@ export default async function ApplicationsPage() {
     <div className="mx-auto max-w-[1080px] px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
         title="Your applications"
-        lede="Every application is reviewed against the criteria set for that project. Nothing here carries over to another position."
         actions={
           <ButtonLink href="/opportunities" variant="outline">
             Explore opportunities

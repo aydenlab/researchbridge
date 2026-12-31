@@ -27,7 +27,6 @@ export default async function NewReviewPostingPage() {
       </nav>
 
       <PageHeader
-        eyebrow="Review"
         title="Post a review"
         lede="Systematic, scoping, or general. Four questions, no draft steps, live as soon as you submit."
       />

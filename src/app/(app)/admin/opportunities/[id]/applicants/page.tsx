@@ -83,7 +83,6 @@ export default async function AdminRankedApplicantsPage({ params }: { params: Pr
       </nav>
 
       <PageHeader
-        eyebrow="Admin, ranked applicants"
         title={detail.opportunity.title}
         lede="Applicants in order of the fit score the researcher sees. The researcher's own list is never ranked; this order is for checking the scoring."
       />

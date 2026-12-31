@@ -28,7 +28,6 @@ export default async function AdminInstitutionsPage() {
   return (
     <div className="mx-auto max-w-[1080px] px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
-        eyebrow="Admin"
         title="Institutions"
         lede="Institutions, their email domains, and their grading scales are configuration, not code. Adding a university here is all it takes to let its students sign in."
       />

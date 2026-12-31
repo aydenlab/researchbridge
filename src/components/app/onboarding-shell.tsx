@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
+import { ScrollRail } from "@/components/app/scroll-rail";
 import { cn } from "@/components/ui/cn";
 
 export type Step = { number: number; label: string; description: string };
@@ -27,6 +28,7 @@ export function OnboardingShell({
     <div className="mx-auto max-w-[1180px] px-4 py-8 sm:px-6 sm:py-12">
       <div className="grid gap-8 lg:grid-cols-[260px_1fr] lg:gap-12">
         <aside>
+          <ScrollRail className="rb-scroll lg:sticky lg:top-[76px] lg:max-h-[var(--rail-height,calc(100dvh-92px))] lg:overflow-y-auto lg:overscroll-contain">
           <p className="text-[12px] font-medium text-subtle">{title}</p>
           <p className="mt-2 text-[13.5px] leading-6 text-muted">{intro}</p>
 
@@ -77,6 +79,7 @@ export function OnboardingShell({
               );
             })}
           </ol>
+          </ScrollRail>
         </aside>
 
         <div className="min-w-0">

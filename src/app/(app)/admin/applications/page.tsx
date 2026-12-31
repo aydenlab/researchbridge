@@ -28,7 +28,6 @@ export default async function AdminApplicationsPage({
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
-        eyebrow="Admin"
         title="Applications"
         lede={
           canRead

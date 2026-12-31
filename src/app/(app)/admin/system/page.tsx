@@ -62,7 +62,6 @@ export default async function AdminSystemPage({ searchParams }: { searchParams: 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
-        eyebrow="Admin"
         title="System"
         lede="Feature flags, integration health, pilot participant lists, and the audit trail."
         actions={

@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
+import { ScrollRail } from "@/components/app/scroll-rail";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { cn } from "@/components/ui/cn";
@@ -42,7 +43,8 @@ export function OpportunityFilters({
   function apply(next: URLSearchParams) {
     next.delete("page");
     const query = next.toString();
-    router.push(query ? `${basePath}?${query}` : basePath);
+    // Choosing a filter must not throw the page back to the top.
+    router.push(query ? `${basePath}?${query}` : basePath, { scroll: false });
   }
 
   function toggle(key: string, value: string) {
@@ -64,15 +66,15 @@ export function OpportunityFilters({
   }
 
   function clearAll() {
-    router.push(basePath);
+    router.push(basePath, { scroll: false });
   }
 
   return (
-    <div className="lg:sticky lg:top-[68px]">
+    <ScrollRail className="lg:sticky lg:top-[76px] lg:flex lg:max-h-[var(--rail-height,calc(100dvh-92px))] lg:flex-col">
       <form
         action={basePath}
         method="get"
-        className="flex gap-2"
+        className="flex shrink-0 gap-2"
         onSubmit={() => setOpen(false)}
       >
         {[...params.entries()]
@@ -125,7 +127,11 @@ export function OpportunityFilters({
         </p>
       </div>
 
-      <div className={cn("mt-4 flex-col gap-6", open ? "flex" : "hidden lg:flex")}>
+      <div className={cn(
+          "rb-scroll mt-4 flex-col gap-6 lg:-ml-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pb-4 lg:pl-1 lg:pr-3",
+          open ? "flex" : "hidden lg:flex",
+        )}
+      >
         {sortOptions === undefined || sortOptions.length > 0 ? (
           <div>
             <label htmlFor="sort" className="mb-1.5 block text-[12px] font-medium text-subtle">
@@ -196,6 +202,6 @@ export function OpportunityFilters({
           </button>
         ) : null}
       </div>
-    </div>
+    </ScrollRail>
   );
 }

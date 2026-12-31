@@ -31,7 +31,6 @@ export default async function AdminResearchersPage() {
   return (
     <div className="mx-auto max-w-[1080px] px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
-        eyebrow="Admin"
         title="Researcher approvals"
         lede="Every researcher account is reviewed before positions can be published. This is what students are trusting."
       />

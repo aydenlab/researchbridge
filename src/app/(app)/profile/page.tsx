@@ -104,7 +104,6 @@ export default async function ProfilePage() {
           className="mb-4 size-20 text-[28px]"
         />
         <PageHeader
-          eyebrow="Researcher profile"
           title={`${profile.firstName} ${profile.lastName}`}
           lede="Students see this alongside every position you post."
           actions={
@@ -195,7 +194,6 @@ export default async function ProfilePage() {
   return (
     <div className="mx-auto max-w-[880px] px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
-        eyebrow="Student profile"
         title={`${bundle.profile.preferredName ?? bundle.profile.firstName} ${bundle.profile.lastName}`}
         lede="This travels with every application you send. Researchers see it next to your answers."
         actions={

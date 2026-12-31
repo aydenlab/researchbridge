@@ -88,9 +88,7 @@ export default async function ReviewsPage({
   return (
     <div className="mx-auto max-w-[1000px] px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
-        eyebrow="Reviews"
         title="Open reviews"
-        lede="Systematic, scoping, and general reviews looking for hands. These are short, they move fast, and they are the clearest route to being named on a paper."
         actions={
           user?.role === "researcher" ? (
             <ButtonLink href="/researcher/reviews/new">Post a review</ButtonLink>

@@ -111,7 +111,6 @@ export default async function ApplicationDetailPage({
       ) : null}
 
       <PageHeader
-        eyebrow="Application"
         title={bundle.opportunity.title}
         lede={`${bundle.researcher.title ? `${bundle.researcher.title} ` : ""}${bundle.researcher.firstName} ${bundle.researcher.lastName}${bundle.opportunity.department ? `, ${bundle.opportunity.department}` : ""}`}
         actions={<StatusPill status={status} />}

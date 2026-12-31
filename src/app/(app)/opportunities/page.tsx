@@ -170,10 +170,6 @@ export default async function OpportunitiesPage({
             ? `Open research positions at ${user.institutionName}`
             : "Open research positions"}
         </h1>
-        <p className="mt-2 max-w-2xl text-[15px] leading-7 text-muted">
-          Every position here was opened by a researcher who is recruiting now. Requirements, time commitment, and
-          compensation are stated before you apply.
-        </p>
       </div>
 
       {user ? <BuildingFacultyNote user={user} className="mb-6" /> : null}

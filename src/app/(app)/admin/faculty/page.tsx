@@ -28,7 +28,6 @@ export default async function AdminFacultyPage() {
   return (
     <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
-        eyebrow="ResearchBridge admin"
         title="Faculty list"
         lede="Import a faculty list so a professor arrives at a profile that is already written. They sign in, correct anything wrong, say what they need, and that is the whole of it."
         actions={

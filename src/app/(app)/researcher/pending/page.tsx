@@ -24,7 +24,6 @@ export default async function ResearcherPendingPage() {
   return (
     <div className="mx-auto max-w-[720px] px-4 py-10 sm:px-6 sm:py-14">
       <PageHeader
-        eyebrow="Researcher account"
         title={rejected ? "This account was not verified" : "Verification is running in the background"}
         lede={
           rejected

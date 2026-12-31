@@ -53,7 +53,6 @@ export default async function AdminResearcherEditPage({ params }: { params: Prom
   return (
     <div className="mx-auto max-w-[900px] px-4 py-8 sm:px-6 sm:py-10">
       <PageHeader
-        eyebrow="Admin"
         title={name}
         lede="Correct anything that is wrong, including the address this person signs in with."
         actions={
