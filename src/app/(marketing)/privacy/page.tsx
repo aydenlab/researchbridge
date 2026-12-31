@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-const UPDATED = "20 August 2026";
+const UPDATED = "30 December 2026";
 
 export default function PrivacyPage() {
   return (
@@ -95,10 +95,20 @@ export default function PrivacyPage() {
 
         <LegalSection title="Who can see your information">
           <p>
-            <span className="font-medium text-ink">Researchers</span> can see a student profile and application material
-            when that student applies to a position the researcher controls. Researchers cannot browse a directory of
-            students, cannot see applications submitted to anyone else, and cannot see a student who has not applied to
-            them.
+            <span className="font-medium text-ink">Researchers</span> can see your full profile and application material
+            when you apply to a position they control. They cannot see applications submitted to anyone else.
+          </p>
+          <p>
+            Once an administrator has verified their account, researchers at your university can also search for
+            students who have finished setting up a profile, including students who have not applied to them. They see
+            your name, program, year, degree level, weekly hours, research interests, and the kind of position you want.
+            Your page also shows your referrals, any reference letters attached to them, your confirmed references, and
+            your connections. These researchers can message you.
+          </p>
+          <p>
+            A researcher can compare the students in that search with one of their own positions. The result is a fit
+            percentage with short reasons, worked out from your profile, including academic standing and resume details
+            if you added them. Researchers at other universities cannot find you or see your profile.
           </p>
           <p>
             <span className="font-medium text-ink">Students</span> never see a researcher private note. Notes are
