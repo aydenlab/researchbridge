@@ -1,6 +1,7 @@
 import { env } from "@/lib/env";
 import { log } from "@/lib/log";
 import { runWeeklyDigest } from "./digest";
+import { sendPostingAlerts } from "./posting-alerts";
 
 /**
  * Schedules the weekly digest inside the server process.
@@ -106,6 +107,7 @@ export function startDigestScheduler(): void {
       // down and a digest is never worth that.
       log.error("digest_scheduler_tick_failed", { error });
     }
+    void sendPostingAlerts().catch((error) => log.error("posting_alerts_failed", { error: String(error) }));
   };
 
   timer = setInterval(tick, CHECK_INTERVAL_MS);

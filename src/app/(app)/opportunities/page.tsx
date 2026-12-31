@@ -15,6 +15,7 @@ import {
   LOCATION_LABELS,
   RESEARCHER_TYPE_LABELS,
 } from "@/lib/labels";
+import { BuildingFacultyNote } from "@/components/app/building-faculty-note";
 import { searchOpportunities, type OpportunityFilters as Filters } from "@/lib/queries/opportunities";
 import { listResearchFields, listSkills } from "@/lib/queries/taxonomy";
 
@@ -174,6 +175,8 @@ export default async function OpportunitiesPage({
           compensation are stated before you apply.
         </p>
       </div>
+
+      {user ? <BuildingFacultyNote user={user} className="mb-6" /> : null}
 
       <div className="grid gap-8 lg:grid-cols-[268px_1fr] lg:gap-10">
         <aside>

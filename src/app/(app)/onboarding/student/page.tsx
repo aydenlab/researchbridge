@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { BuildingFacultyNote } from "@/components/app/building-faculty-note";
 import { OnboardingShell, type Step } from "@/components/app/onboarding-shell";
 import { requireInstitutionChosen, requireUser } from "@/lib/auth/permissions";
 import { formatDate } from "@/lib/format";
@@ -149,6 +150,7 @@ export default async function StudentOnboardingPage({
       basePath="/onboarding/student"
       furthest={furthest}
     >
+      <BuildingFacultyNote user={user} className="mb-6" />
       {step === 1 ? <BasicsForm profile={profile} faculties={faculties.map((faculty) => faculty.name)} /> : null}
       {step === 2 ? (
         <AcademicsForm

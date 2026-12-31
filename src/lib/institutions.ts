@@ -42,6 +42,7 @@ export type PortalInstitution = {
   shortName: string | null;
   location: string | null;
   domains: string[];
+  buildingFaculty: boolean;
   openPositions: number;
   openReviews: number;
 };
@@ -65,6 +66,7 @@ export async function listPortalInstitutions(): Promise<PortalInstitution[]> {
         slug: institutions.slug,
         shortName: institutions.shortName,
         location: institutions.location,
+        buildingFaculty: institutions.buildingFaculty,
       })
       .from(institutions)
       .where(eq(institutions.active, true))

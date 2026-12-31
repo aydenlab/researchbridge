@@ -194,6 +194,8 @@ export const institutions = pgTable(
     gpaScaleMax: numeric("gpa_scale_max", { precision: 5, scale: 2 }),
     active: boolean("active").notNull().default(true),
     isPilot: boolean("is_pilot").notNull().default(false),
+    /** Few researchers here yet: students are told so, and emailed when positions are posted. */
+    buildingFaculty: boolean("building_faculty").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -319,6 +321,8 @@ export const studentProfiles = pgTable(
     linkedinUrl: text("linkedin_url"),
     orcidId: text("orcid_id"),
     distinctions: text("distinctions"),
+    /** Emails about new positions, which only go out while a university is building faculty. */
+    postingEmails: boolean("posting_emails").notNull().default(true),
     profileCompletion: integer("profile_completion").notNull().default(0),
     onboardingStep: integer("onboarding_step").notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -620,6 +624,7 @@ export const opportunities = pgTable(
     viewCount: integer("view_count").notNull().default(0),
     draftStep: integer("draft_step").notNull().default(1),
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    studentsAlertedAt: timestamp("students_alerted_at", { withTimezone: true }),
     closedAt: timestamp("closed_at", { withTimezone: true }),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

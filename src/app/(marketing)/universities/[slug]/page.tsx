@@ -96,8 +96,10 @@ export default async function UniversityPage({ params }: Params) {
         ) : (
           <Prose>
             <p>
-              Positions appear here as {shortName} researchers publish them. If you run a lab at {shortName}, you can post
-              the first one.
+              {university.buildingFaculty
+                ? `We are still bringing ${shortName} professors onto ResearchBridge. Sign up now and we will email you when positions are posted.`
+                : `Positions appear here as ${shortName} researchers publish them.`}{" "}
+              If you run a lab at {shortName}, you can post the first one.
             </p>
           </Prose>
         )}

@@ -48,7 +48,7 @@ export function SiteHeader({ signedIn = false, homeHref = "/dashboard" }: { sign
         <div className="flex items-center justify-end gap-2">
           {signedIn ? (
             <ButtonLink href={homeHref}>
-              Open ResearchBridge
+              Open<span className="hidden sm:inline">&nbsp;ResearchBridge</span>
             </ButtonLink>
           ) : (
             <>

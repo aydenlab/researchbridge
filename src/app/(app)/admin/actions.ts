@@ -358,6 +358,7 @@ const institutionSchema = z.object({
   domains: blankToNull(600),
   active: z.coerce.boolean().default(true),
   isPilot: z.coerce.boolean().default(false),
+  buildingFaculty: z.coerce.boolean().default(false),
 });
 
 export async function upsertInstitutionAction(_prev: ActionResult | null, formData: FormData) {
@@ -377,6 +378,7 @@ export async function upsertInstitutionAction(_prev: ActionResult | null, formDa
       gpaScaleMax: parsed.data.gpaScaleMax,
       active: parsed.data.active,
       isPilot: parsed.data.isPilot,
+      buildingFaculty: parsed.data.buildingFaculty,
       updatedAt: new Date(),
     };
 
